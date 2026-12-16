@@ -51,36 +51,39 @@ Hệ thống hiện đang chạy trên máy tính của bạn tại cổng 3000:
 
 ---
 
-## ☁️ Hướng Dẫn Deploy Lên Mạng MIỄN PHÍ 100% (Vercel)
+## Chạy trên Cloudflare Pages
 
-Dự án đã được cấu hình sẵn file `vercel.json` để bạn có thể đưa lên mạng cho CTV truy cập từ bất kỳ đâu (0đ trọn đời):
+Website chính: https://tra-cuu-misa.pages.dev
 
-### Bước 1: Đưa code lên GitHub
-1. Tạo một repository mới trên [GitHub.com](https://github.com) (chọn chế độ Private hoặc Public).
-2. Mở terminal tại thư mục này và chạy:
-   ```bash
-   git init
-   git add .
-   git commit -m "Cobe Denim CTV Inventory Web App"
-   git branch -M main
-   git remote add origin https://github.com/<tai-khoan-cua-ban>/tra-cuu-misa.git
-   git push -u origin main
-   ```
+- `server.js`: server Node.js local, đọc phiên MISA và đồng bộ kho/ảnh.
+- `public/`: giao diện tra cứu, PWA và trang quản trị.
+- `functions/`: API Cloudflare Pages dùng Web APIs; tài khoản/báo cáo lưu trong D1, danh mục xuất bản qua KV.
+- `shared/`: quy tắc dùng chung giữa local và Cloudflare.
+- `migrations/`, `tests/`, `scripts/`: schema D1, kiểm thử và công cụ vận hành.
 
-### Bước 2: Đăng nhập Vercel & Deploy (1 phút)
-1. Truy cập [vercel.com](https://vercel.com) và đăng nhập bằng tài khoản GitHub.
-2. Bấm nút **"Add New..."** -> chọn **"Project"**.
-3. Chọn repository `tra-cuu-misa` vừa tạo và bấm **Deploy**.
-4. Sau khoảng 30 giây, Vercel sẽ cấp cho bạn một đường link miễn phí dạng:
-   ```text
-   https://cobe-denim-kho.vercel.app
-   ```
-   *(Bạn có thể gửi link này cho toàn bộ CTV sử dụng ngay trên điện thoại)*.
+Trước khi deploy, chạy:
 
----
+```bash
+node --test tests/*.test.mjs
+npx wrangler pages dev public
+```
 
-## 🔄 Tự Động Đồng Bộ Kho MShopKeeper Định Kỳ (GitHub Actions Cron)
+Kiểm tra trang tra cứu và API trong môi trường Edge. Với database local riêng, dùng cùng `--persist-to <thư-mục-test>` cho lệnh migration và Pages dev để tránh ảnh hưởng database đang làm việc.
 
-Để hệ thống tự động đồng bộ tồn kho mỗi 30 phút hoặc 1 tiếng từ MShopKeeper mà không cần bạn làm thủ công:
-- Tạo file `.github/workflows/sync-inventory.yml` để gọi endpoint `/api/sync/mshopkeeper`.
-- Định kỳ theo cronjob hoàn toàn miễn phí trong gói GitHub Free Tier (2,000 phút/tháng).
+Sau khi kiểm tra đạt, commit/push rồi deploy production:
+
+```bash
+npx wrangler pages deploy public --project-name tra-cuu-misa --branch main
+```
+
+Project hiện deploy bằng Wrangler; việc push GitHub không tự kích hoạt deploy khi chưa kết nối Git Provider. Binding D1/KV nằm trong `wrangler.toml`. Xem [hướng dẫn tài khoản, báo tồn và đối soát](docs/STAFF_RECONCILIATION.md), [PWA](docs/PWA.md) và [định danh ảnh theo SKU](docs/IMAGE_IDENTITY.md).
+
+## Extension được phát hành riêng
+
+Source extension nằm ở [extension_Misa_CTV](https://github.com/longd139/extension_Misa_CTV), không đặt bản sao trong repo website. Bản đang phát triển trên máy: `D:/FPT/project/support_cobodenim/toolCalcCTV`.
+
+Website luôn tải [toolCalcCTV.zip mới nhất](https://github.com/longd139/extension_Misa_CTV/releases/latest/download/toolCalcCTV.zip) từ GitHub Releases. Khi phát hành extension, giữ nguyên tên asset `toolCalcCTV.zip` để không phải sửa link website. Server local không đóng gói extension khi khởi động. Đường tải cũ `/downloads/toolCalcCTV.zip` chuyển hướng tới GitHub để các liên kết đã lưu vẫn dùng được.
+
+## Cấu hình riêng của máy
+
+Các file chứa token, khóa Cloudinary, API key, tài khoản và bản sao lưu trong `data/` được Git bỏ qua. Cấu hình theo các file `*.example.json`; không commit cấu hình thật. Giữ dữ liệu kho đang dùng và dữ liệu D1/KV khi dọn source. Output báo cáo, cache Wrangler và cấu hình editor không thuộc source triển khai.

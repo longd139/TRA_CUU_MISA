@@ -11,8 +11,7 @@
     "test:pwa": "node --test tests/pwa.test.mjs",
     "check:cloudflare": "node scripts/check_cloudflare_config.js",
     "bootstrap-admin": "node scripts/bootstrap_admin.js",
-    "manage-worker": "node scripts/manage_worker.js",
-    "pack-ext": "tar.exe -a -c -f public/downloads/toolCalcCTV.zip -C toolCalcCTV ."
+    "manage-worker": "node scripts/manage_worker.js"
   },
   "keywords": [],
   "author": "",

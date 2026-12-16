@@ -20,3 +20,7 @@ data/variants_cache.json
 data/staff-admin-credentials.json
 data/cloudflare-backups/
 _worker.bundle
+/toolCalcCTV/
+/public/downloads/
+/output/
+/.vscode/
