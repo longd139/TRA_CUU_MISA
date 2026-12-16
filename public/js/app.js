@@ -4,6 +4,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const productImages = window.CobeProductImages;
   // State
   let allProducts = [];
   let currentBrands = [];
@@ -90,6 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const stockReportModalTitle = document.getElementById('stockReportModalTitle');
   const stockReportModalSubtitle = document.getElementById('stockReportModalSubtitle');
   const srProductImg = document.getElementById('srProductImg');
+  [lightboxImg, srProductImg].filter(Boolean).forEach(image => {
+    image.addEventListener('error', () => productImages.error(image));
+  });
   const srProductSku = document.getElementById('srProductSku');
   const srProductName = document.getElementById('srProductName');
   const srProductRef = document.getElementById('srProductRef');
@@ -1914,11 +1918,11 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="card-hero">
             <div class="product-photo-link is-loading" onclick="openLightboxBySku('${product.sku}')">
               <img 
-                src="${product.imageUrl}" 
+                src="${escapeHtml(productImages.source(product.imageUrl))}"
                 alt="${product.name}" 
                 loading="lazy"
                 onload="this.classList.add('loaded'); this.parentElement.classList.remove('is-loading');"
-                onerror="this.classList.add('loaded'); this.parentElement.classList.remove('is-loading'); if(!this.dataset.tried){this.dataset.tried='1';if(this.src.includes('.png'))this.src=this.src.replace('.png','.jpg');else if(this.src.includes('.jpg'))this.src=this.src.replace('.jpg','.png');}else{this.src='https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=400&q=80';}"
+                onerror="CobeProductImages.error(this)"
               >
               <div class="zoom-overlay-badge">
                 <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -2143,12 +2147,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const cardImg = document.querySelector(`.product-card[data-sku="${sku}"] .product-photo-link img`);
         if (cardImg && data.product.imageUrl) {
-          cardImg.src = data.product.imageUrl;
+          productImages.retry(data.product.imageUrl);
+          productImages.set(cardImg, data.product.imageUrl);
         }
 
         if (currentLightboxProduct && String(currentLightboxProduct.sku || '').toUpperCase().trim() === skuKey) {
           currentLightboxProduct = { ...currentLightboxProduct, ...data.product };
-          lightboxImg.src = data.product.imageUrl;
+          productImages.retry(data.product.imageUrl);
+          productImages.set(lightboxImg, data.product.imageUrl);
           btnDownloadImg.href = data.product.imageUrl;
         }
       }
@@ -2227,7 +2233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : 'Ghi nhận số liệu kiểm đếm thực tế tại cửa hàng';
     }
 
-    if (srProductImg) srProductImg.src = product.imageUrl || '/images/placeholder.svg';
+    if (srProductImg) productImages.set(srProductImg, product.imageUrl);
     if (srProductSku) srProductSku.textContent = `${product.sku} • Màu: ${product.color || 'Tiêu chuẩn'}`;
     if (srProductName) srProductName.textContent = product.name;
     if (srProductRef) {
@@ -2664,7 +2670,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!product) return;
     currentLightboxProduct = product;
 
-    lightboxImg.src = product.imageUrl;
+    productImages.set(lightboxImg, product.imageUrl);
     lightboxTitle.textContent = product.name;
     lightboxSku.textContent = `Mã: ${product.sku}`;
     lightboxDesc.textContent = product.description || 'Sản phẩm denim chính hãng Cobe Denim.';

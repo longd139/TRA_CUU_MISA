@@ -169,12 +169,12 @@ document.addEventListener('DOMContentLoaded', () => {
       reportsTableBody.innerHTML = items.map(r => `
         <tr>
           <td>
-            <img src="${escapeHtml(r.productImageUrl || '/images/placeholder.svg')}"
+            <img src="${escapeHtml(window.CobeProductImages.source(r.productImageUrl))}"
                  alt="${escapeHtml(r.productName || r.productSku)}"
                  title="${escapeHtml(r.reportCode)} (Rev ${r.currentRevision})"
                  loading="lazy"
                  style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border-hairline);display:block;"
-                 onerror="if(!this.dataset.tried){this.dataset.tried='1';if(this.src.includes('.png'))this.src=this.src.replace('.png','.jpg');else if(this.src.includes('.jpg'))this.src=this.src.replace('.jpg','.png');}else{this.src='https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=120&q=80';}">
+                 onerror="CobeProductImages.error(this)">
           </td>
           <td>${escapeHtml(r.reporterDisplayName)}</td>
           <td><strong>${escapeHtml(r.productSku)}</strong> (${escapeHtml(r.productColor)})<br><span style="font-size:0.76rem;color:var(--text-secondary);">${escapeHtml(r.productName)}</span></td>
