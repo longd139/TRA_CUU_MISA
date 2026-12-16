@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const lightboxTitle = document.getElementById('lightboxTitle');
   const lightboxSku = document.getElementById('lightboxSku');
   const lightboxDesc = document.getElementById('lightboxDesc');
+  const lightboxStock = document.getElementById('lightboxStock');
   const btnCloseLightbox = document.getElementById('btnCloseLightbox');
   const lightboxBackdrop = document.getElementById('lightboxBackdrop');
   const btnDownloadImg = document.getElementById('btnDownloadImg');
@@ -1569,6 +1570,10 @@ document.addEventListener('DOMContentLoaded', () => {
         updateBrandTabs(currentBrands);
         updateCategoryChips(currentCategories);
         renderProducts(allProducts);
+        if (currentLightboxProduct && imageLightbox.style.display !== 'none') {
+          const latest = allProducts.find(p => p.sku === currentLightboxProduct.sku);
+          if (latest) { currentLightboxProduct = latest; renderLightboxStock(latest); }
+        }
         updateResultsCount(data.total);
         renderPagination();
       } else {
@@ -2664,10 +2669,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Open Lightbox by SKU
+  function renderLightboxStock(product) {
+    if (!lightboxStock) return;
+    lightboxStock.innerHTML = window.CobeProductStock.render(product, compareSizes);
+    lightboxStock.querySelectorAll('button[data-variant-sku]').forEach(button => {
+      button.addEventListener('click', () => {
+        const sku = button.getAttribute('data-variant-sku');
+        if (sku) window.copySizeSku(button, sku);
+      });
+    });
+  }
+
   window.openLightboxBySku = function(sku) {
     const product = allProducts.find(p => p.sku === sku);
     if (!product) return;
     currentLightboxProduct = product;
+    renderLightboxStock(product);
 
     productImages.set(lightboxImg, product.imageUrl);
     lightboxTitle.textContent = product.name;

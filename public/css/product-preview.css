@@ -1,0 +1,21 @@
+/* Product preview inventory, shared by desktop and mobile. */
+.lightbox-details { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.lightbox-media { flex: 0 0 auto; }
+.lightbox-stock { margin: 14px 0 18px; }
+.lightbox-stock-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; }
+.lightbox-stock-heading h4 { margin: 0; color: var(--text-primary); font-size: 14px; }
+.lightbox-stock-heading > span { color: var(--text-secondary); font-size: 12px; }
+.lightbox-stock-groups { display: grid; gap: 8px; }
+.lightbox-stock .color-text { font-size: 12px; overflow-wrap: anywhere; }
+.lightbox-stock .size-pill { min-height: 40px; padding: 6px 10px; font: inherit; font-size: 13px; gap: 6px; }
+.lightbox-stock .qty-number { font-size: 12px; }
+.lightbox-stock .unknown-stock { background: var(--bg-inset); color: var(--text-secondary); border: 1px solid var(--border-strong); }
+.lightbox-stock .size-pill:disabled { cursor: default; }
+.lightbox-stock-hint, .lightbox-stock-empty { color: var(--text-secondary); font-size: 11px; line-height: 1.5; margin: 8px 0 0; }
+.lightbox-footer-actions { flex-wrap: wrap; }
+.lightbox-footer-actions > * { flex: 1 1 180px; min-width: 0; }
+@media (max-width: 768px) {
+  .lightbox-media, .lightbox-media img { max-height: 34dvh; }
+  .lightbox-stock { margin-top: 12px; }
+  .lightbox-footer-actions > * { flex-basis: auto; }
+}
