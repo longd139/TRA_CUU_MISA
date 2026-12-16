@@ -2,6 +2,7 @@ const cloudinary = require('cloudinary').v2;
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { selectProductByIdentity } = require('../shared/product-identity.cjs');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
@@ -337,6 +338,8 @@ function findMatchingColorPictureId(children, targetColor, fallbackMasterPicId) 
     const colorMatches = list.filter(c => String(c.Color || '').trim().toLowerCase() === normTargetColor);
     const withPic = colorMatches.find(c => isValidPictureId(c.PictureID));
     if (withPic) return withPic.PictureID;
+    // Never replace a named color with its parent's generic photo.
+    return null;
   }
 
   // 2. If single color / Tiêu chuẩn or no color-specific match found
@@ -375,14 +378,24 @@ async function lookupLatestMisaPictureForProduct(product, options = {}) {
   let children = [];
 
   async function fetchChildrenByParent(pid) {
-    const byParentUrl = `https://cobedenim.mshopkeeper.vn/backendg2/api/InventoryItem/ByParentID?parentId=${pid}&page=1&start=0&limit=100`;
-    const childRes = await fetchFn(byParentUrl, { method: 'GET', headers: reqHeaders, signal: AbortSignal.timeout(8000) });
-    if (childRes.status === 401) {
-      return { expired: true };
-    }
-    if (childRes.ok) {
+    const list = [];
+    let previousPage = null;
+    for (let page = 1; page <= 100; page++) {
+      const byParentUrl = `https://cobedenim.mshopkeeper.vn/backendg2/api/InventoryItem/ByParentID?parentId=${pid}&page=${page}&start=${(page - 1) * 100}&limit=100`;
+      const childRes = await fetchFn(byParentUrl, { method: 'GET', headers: reqHeaders, signal: AbortSignal.timeout(8000) });
+      if (childRes.status === 401) return { expired: true };
+      if (!childRes.ok) throw new Error(`MISA HTTP ${childRes.status}`);
       const childData = await childRes.json();
-      const list = Array.isArray(childData.Data) ? childData.Data : [];
+      if (childData.Success === false || (childData.Code && Number(childData.Code) !== 200)) throw new Error('MISA không trả được danh sách biến thể.');
+      const part = Array.isArray(childData.Data) ? childData.Data : [];
+      const signature = JSON.stringify(part.map(item => item.InventoryItemID || item.SKUCode || [item.Color, item.Size, item.PictureID]));
+      // Some MISA ByParentID responses are unpaged and ignore start/page.
+      if (signature === previousPage) break;
+      previousPage = signature;
+      list.push(...part);
+      if (part.length !== 100) break;
+      if (page === 100) throw new Error('Danh sách biến thể vượt giới hạn tra cứu.');
+    }
       const cachePath = options.variantsCacheFile || VARIANTS_CACHE_FILE;
       if (list.length > 0 && cachePath) {
         try {
@@ -395,8 +408,6 @@ async function lookupLatestMisaPictureForProduct(product, options = {}) {
         } catch (e) {}
       }
       return { list };
-    }
-    return { list: [] };
   }
 
   // Fast path: if parentId is already known, query ByParentID directly first
@@ -496,15 +507,17 @@ async function mergeProductImageUpdates(updatesList, options = {}) {
 
     const byId = new Map();
     const bySku = new Map();
+    const idCounts = new Map();
+    for (const p of latestProducts) if (p.id) idCounts.set(String(p.id), (idCounts.get(String(p.id)) || 0) + 1);
     for (const u of updatesList) {
-      if (u.id) byId.set(String(u.id), u);
       if (u.sku) bySku.set(String(u.sku).toUpperCase().trim(), u);
+      else if (u.id && idCounts.get(String(u.id)) === 1) byId.set(String(u.id), u);
     }
 
     const changedProducts = [];
     const mergedProducts = latestProducts.map(prod => {
       const skuKey = String(prod.sku || '').toUpperCase().trim();
-      const patch = (prod.id && byId.get(String(prod.id))) || (skuKey && bySku.get(skuKey));
+      const patch = (skuKey && bySku.get(skuKey)) || (prod.id && byId.get(String(prod.id)));
       if (!patch) return prod;
 
       const updated = {
@@ -854,16 +867,13 @@ async function refreshSingleProductImage({ sku, productId, token, branchId }, op
 
   const products = JSON.parse(fs.readFileSync(productsFile, 'utf-8'));
   const targetSku = String(sku || '').toUpperCase().trim();
-  const product = products.find(p =>
-    (productId && String(p.id) === String(productId)) ||
-    (targetSku && String(p.sku || '').toUpperCase().trim() === targetSku)
-  );
+  const product = selectProductByIdentity(products, { sku: targetSku, productId });
 
   if (!product) {
-    return { success: false, statusCode: 404, message: 'Không tìm thấy sản phẩm cần cập nhật ảnh.' };
+    return { success: false, statusCode: 400, message: 'Không xác định được đúng SKU sản phẩm cần cập nhật ảnh. Vui lòng tải lại trang và chọn lại.' };
   }
 
-  const lockKey = String(product.id || product.sku).toUpperCase();
+  const lockKey = String(product.sku).toUpperCase().trim();
   if (activeSingleRefreshes.has(lockKey)) {
     return { success: false, statusCode: 409, inProgress: true, message: 'Sản phẩm này đang được cập nhật ảnh, vui lòng đợi.' };
   }

@@ -2138,7 +2138,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (data.product) {
         const idx = allProducts.findIndex(p =>
-          (data.product.id && p.id === data.product.id) ||
           String(p.sku || '').toUpperCase().trim() === skuKey
         );
         if (idx !== -1) {

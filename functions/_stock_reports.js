@@ -70,17 +70,21 @@ export function resolveCatalogProduct(products, { productId, productSku }) {
   let byId = null;
   let bySku = null;
   if (idStr) {
-    byId = products.find(p => String(p.id || '') === idStr) || null;
+    const matches = products.filter(p => String(p.id || '') === idStr);
+    if (!skuStr && matches.length > 1) {
+      return { ok: false, status: 400, message: 'Mã nội bộ bị trùng. Vui lòng chọn sản phẩm theo SKU.' };
+    }
+    byId = matches[0] || null;
   }
   if (skuStr) {
     bySku = products.find(p => String(p.sku || '').trim().toUpperCase() === skuStr) || null;
   }
 
-  if (idStr && skuStr && byId && bySku && byId.id !== bySku.id) {
+  if (idStr && skuStr && byId && bySku && String(bySku.id) !== idStr) {
     return { ok: false, status: 400, message: 'Định danh productId và productSku không khớp cùng một sản phẩm/màu.' };
   }
 
-  const product = byId || bySku;
+  const product = skuStr ? bySku : byId;
   if (!product) {
     return { ok: false, status: 404, message: 'Không tìm thấy sản phẩm/màu trong danh mục hiện tại.' };
   }

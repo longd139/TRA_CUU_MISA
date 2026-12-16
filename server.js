@@ -1,5 +1,6 @@
 const { mergeProduct } = require('./shared/inventory-merge.cjs');
 const { isPublicDataPath } = require('./shared/public-data-guard.cjs');
+const { buildColorCardId, cleanColorSku } = require('./shared/product-identity.cjs');
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
@@ -1789,12 +1790,10 @@ async function performSyncFromMShopKeeper(token, branchId) {
 
     // Đọc dữ liệu sản phẩm hiện tại để bảo toàn metadata ảnh & phát hiện mẫu thiếu PictureID
     const existingProducts = getProducts();
-    const existingById = new Map();
     const existingBySku = new Map();
     const parentSkusNeedingImageRefresh = new Set();
 
     for (const ep of existingProducts) {
-      if (ep.id) existingById.set(String(ep.id), ep);
       if (ep.sku) existingBySku.set(String(ep.sku).toUpperCase().trim(), ep);
       const needsPicRefresh =
         !isValidPictureId(ep.pictureId) ||
@@ -1895,20 +1894,6 @@ async function performSyncFromMShopKeeper(token, branchId) {
       if (s.SKUCode) stockMap.set(s.SKUCode.toUpperCase().trim(), Number(s.InstockQuantity) || 0);
     });
 
-    // Helper: Strip size suffix from variant SKU (e.g. "3QNC02-MON01-S" -> "3QNC02-MON01")
-    function cleanColorSku(childSku, size) {
-      let s = String(childSku || '').trim();
-      if (!s) return '';
-      if (size) {
-        const cleanSize = String(size).trim();
-        const regex = new RegExp(`-${cleanSize}$`, 'i');
-        if (regex.test(s)) {
-          return s.replace(regex, '');
-        }
-      }
-      return s.replace(/-(?:xs|s|m|l|xl|xxl|2xl|3xl|\d{2})$/i, '');
-    }
-
     // 5. Expand products by color with distinct pictures, prices, and accurate sizes
     const expandedProducts = [];
     let picCount = 0;
@@ -1981,8 +1966,8 @@ async function performSyncFromMShopKeeper(token, branchId) {
 
           // Total stock is sum of all size variants for this color
           const cardTotalStock = variants.reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
-          const cardId = `cobe-${master.InventoryItemID}-${Buffer.from(colorName).toString('hex').slice(0, 8)}`;
-          const prevProd = existingById.get(cardId) || existingBySku.get(colorCardSku.toUpperCase().trim());
+          const cardId = buildColorCardId(master.InventoryItemID, colorCardSku);
+          const prevProd = existingBySku.get(colorCardSku.toUpperCase().trim());
 
           let finalPicId = picId;
           let finalImgUrl = imgUrl;
@@ -2049,7 +2034,7 @@ async function performSyncFromMShopKeeper(token, branchId) {
         }));
 
         const cardId = `cobe-${master.InventoryItemID}`;
-        const prevProd = existingById.get(cardId) || existingBySku.get(baseSku.toUpperCase().trim());
+        const prevProd = existingBySku.get(baseSku.toUpperCase().trim());
 
         let finalPicId = picId;
         let finalImgUrl = imgUrl;
@@ -2424,9 +2409,10 @@ async function syncTargetedProducts({ action = 'targeted_sync', items = [], refI
               });
 
               const totalStock = variants.reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
+              const colorCardSku = group[0].SKUCode ? cleanColorSku(group[0].SKUCode, group[0].Size) : baseSku;
               const card = {
-                id: `cobe-${pId}-${Buffer.from(colName).toString('hex').slice(0, 8)}`,
-                sku: group[0].SKUCode ? group[0].SKUCode.replace(/-[A-Z0-9]+$/i, '') : baseSku,
+                id: buildColorCardId(pId, colorCardSku),
+                sku: colorCardSku,
                 parentSku: baseSku,
                 name: first.InventoryItemName ? first.InventoryItemName.replace(/\s*\([^)]*\)$/, '') : baseSku,
                 brand: 'Cobe Denim',

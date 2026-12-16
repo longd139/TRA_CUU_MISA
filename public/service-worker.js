@@ -1,9 +1,9 @@
 /* Only public, versioned UI assets are cached. Never cache inventory or sessions. */
 const CACHE_PREFIX = 'cobe-public-ui-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const PUBLIC_ASSETS = [
   '/offline.html', '/css/style.css?v=2.3.8', '/css/mobile-app.css?v=3',
-  '/js/product-images.js?v=1', '/js/app.js?v=2.9.3', '/js/mobile-app.js?v=2',
+  '/js/product-images.js?v=1', '/js/app.js?v=2.9.4', '/js/mobile-app.js?v=2',
   '/images/placeholder.svg',
   '/images/brand/cobe-denim-mark-v1.webp', '/android-chrome-192x192.png',
   '/android-chrome-512x512.png', '/apple-touch-icon.png'
