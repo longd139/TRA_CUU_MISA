@@ -1,3 +1,4 @@
+import { overlayInventory } from './_inventory.js';
 // Shared Utilities for Cloudflare Pages Functions (V8 Edge Runtime)
 // 100% Web Standards: fetch, crypto.subtle, Request, Response
 
@@ -58,7 +59,7 @@ export function setCachedProducts(products) {
   lastProductsFetch = Date.now();
 }
 
-export async function getProductsData(context) {
+async function getBaselineProducts(context) {
   const now = Date.now();
   // In-isolate cache for 15 seconds to minimize sub-requests
   if (cachedProducts && (now - lastProductsFetch < 15000)) {
@@ -94,6 +95,10 @@ export async function getProductsData(context) {
   }
 
   return cachedProducts ? deduplicateProducts(cachedProducts) : [];
+}
+
+export async function getProductsData(context) {
+  return overlayInventory(context.env, await getBaselineProducts(context));
 }
 
 // Helper: Fetch categories from ASSETS CDN

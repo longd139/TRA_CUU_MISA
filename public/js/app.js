@@ -58,9 +58,108 @@ document.addEventListener('DOMContentLoaded', () => {
   const lightboxBackdrop = document.getElementById('lightboxBackdrop');
   const btnDownloadImg = document.getElementById('btnDownloadImg');
   const btnCopySkuModal = document.getElementById('btnCopySkuModal');
+  const btnRefreshImageModal = document.getElementById('btnRefreshImageModal');
+  const btnReportStockModal = document.getElementById('btnReportStockModal');
   let currentLightboxProduct = null;
+  let adminToken = sessionStorage.getItem('cobe_admin_token') || '';
+  let staffUser = null;
+  let staffCsrfToken = '';
+  let isAdminMode = Boolean(adminToken);
+  const refreshingImageSkus = new Set();
+  let wasImagesRunning = false;
+
+  // Staff Auth DOM Elements
+  const btnStaffLogin = document.getElementById('btnStaffLogin');
+  const staffAccountWrap = document.getElementById('staffAccountWrap');
+  const btnStaffMenuToggle = document.getElementById('btnStaffMenuToggle');
+  const staffDisplayNameLabel = document.getElementById('staffDisplayNameLabel');
+  const staffAccountDropdown = document.getElementById('staffAccountDropdown');
+  const staffMenuFullName = document.getElementById('staffMenuFullName');
+  const staffMenuRoleBadge = document.getElementById('staffMenuRoleBadge');
+  const menuAdminStaffLink = document.getElementById('menuAdminStaffLink');
+  const menuAdminReportsLink = document.getElementById('menuAdminReportsLink');
+  const menuMyReportsBtn = document.getElementById('menuMyReportsBtn');
+  const staffUnreadBadge = document.getElementById('staffUnreadBadge');
+  const menuChangePasswordBtn = document.getElementById('menuChangePasswordBtn');
+  const menuLogoutBtn = document.getElementById('menuLogoutBtn');
+
+  // Stock Report & My Reports DOM Elements
+  const stockReportModal = document.getElementById('stockReportModal');
+  const stockReportBackdrop = document.getElementById('stockReportBackdrop');
+  const btnCloseStockReport = document.getElementById('btnCloseStockReport');
+  const stockReportModalTitle = document.getElementById('stockReportModalTitle');
+  const stockReportModalSubtitle = document.getElementById('stockReportModalSubtitle');
+  const srProductImg = document.getElementById('srProductImg');
+  const srProductSku = document.getElementById('srProductSku');
+  const srProductName = document.getElementById('srProductName');
+  const srProductRef = document.getElementById('srProductRef');
+  const stockReportForm = document.getElementById('stockReportForm');
+  const srTypeTabs = document.getElementById('srTypeTabs');
+  const srPaneAvailableSizes = document.getElementById('srPaneAvailableSizes');
+  const srPaneSizeQuantities = document.getElementById('srPaneSizeQuantities');
+  const srPaneTotalQuantity = document.getElementById('srPaneTotalQuantity');
+  const srAvailableSizesList = document.getElementById('srAvailableSizesList');
+  const srSizeQuantitiesList = document.getElementById('srSizeQuantitiesList');
+  const srTotalQtyInput = document.getElementById('srTotalQtyInput');
+  const srCountedAt = document.getElementById('srCountedAt');
+  const srScope = document.getElementById('srScope');
+  const srNote = document.getElementById('srNote');
+  const srFormFeedback = document.getElementById('srFormFeedback');
+  const srConfirmStep = document.getElementById('srConfirmStep');
+  const srConfirmSummary = document.getElementById('srConfirmSummary');
+  const srConfirmFeedback = document.getElementById('srConfirmFeedback');
+  const btnSrBackEdit = document.getElementById('btnSrBackEdit');
+  const btnSrFinalSubmit = document.getElementById('btnSrFinalSubmit');
+
+  const myReportsModal = document.getElementById('myReportsModal');
+  const myReportsBackdrop = document.getElementById('myReportsBackdrop');
+  const btnCloseMyReports = document.getElementById('btnCloseMyReports');
+  const myReportsListView = document.getElementById('myReportsListView');
+  const myReportsDetailView = document.getElementById('myReportsDetailView');
+  const myReportsStatusFilter = document.getElementById('myReportsStatusFilter');
+  const btnRefreshMyReports = document.getElementById('btnRefreshMyReports');
+  const myReportsListBody = document.getElementById('myReportsListBody');
+  const myReportsPageInfo = document.getElementById('myReportsPageInfo');
+  const btnMyReportsPrev = document.getElementById('btnMyReportsPrev');
+  const btnMyReportsNext = document.getElementById('btnMyReportsNext');
+  const btnBackMyReportsList = document.getElementById('btnBackMyReportsList');
+  const myReportDetailContent = document.getElementById('myReportDetailContent');
+
+  let srState = {
+    product: null,
+    resubmitReportId: null,
+    reportType: 'available_sizes',
+    pendingPayload: null,
+    idempotencyKey: ''
+  };
+  let myReportsPage = 1;
+  let myReportsTotalPages = 1;
+
+  const staffLoginModal = document.getElementById('staffLoginModal');
+  const staffLoginBackdrop = document.getElementById('staffLoginBackdrop');
+  const btnCloseStaffLogin = document.getElementById('btnCloseStaffLogin');
+  const staffLoginForm = document.getElementById('staffLoginForm');
+  const staffLoginUsername = document.getElementById('staffLoginUsername');
+  const staffLoginPassword = document.getElementById('staffLoginPassword');
+  const staffLoginFeedback = document.getElementById('staffLoginFeedback');
+  const btnSubmitStaffLogin = document.getElementById('btnSubmitStaffLogin');
+
+  const staffChangePasswordModal = document.getElementById('staffChangePasswordModal');
+  const staffChangePwBackdrop = document.getElementById('staffChangePwBackdrop');
+  const btnCloseStaffChangePw = document.getElementById('btnCloseStaffChangePw');
+  const staffForcePwNotice = document.getElementById('staffForcePwNotice');
+  const staffChangePasswordForm = document.getElementById('staffChangePasswordForm');
+  const staffCurrentPassword = document.getElementById('staffCurrentPassword');
+  const staffNewPassword = document.getElementById('staffNewPassword');
+  const staffConfirmPassword = document.getElementById('staffConfirmPassword');
+  const staffChangePwFeedback = document.getElementById('staffChangePwFeedback');
+  const btnSubmitChangePw = document.getElementById('btnSubmitChangePw');
+  const staffForcePwActions = document.getElementById('staffForcePwActions');
+  const btnForcePwLogout = document.getElementById('btnForcePwLogout');
+  const btnForcePwBackPublic = document.getElementById('btnForcePwBackPublic');
 
   // Extension Modal Elements
+  const btnPartnerApi = document.getElementById('btnPartnerApi');
   const btnOpenExtModal = document.getElementById('btnOpenExtModal');
   const extensionModal = document.getElementById('extensionModal');
   const extensionModalBackdrop = document.getElementById('extensionModalBackdrop');
@@ -91,10 +190,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncProgressElapsed = document.getElementById('syncProgressElapsed');
   const syncImageExtraRow = document.getElementById('syncImageExtraRow');
   const statImgProcessed = document.getElementById('statImgProcessed');
+  const statImgAlreadyReady = document.getElementById('statImgAlreadyReady');
   const statImgFilled = document.getElementById('statImgFilled');
   const statImgSkipped = document.getElementById('statImgSkipped');
   const btnCancelFillImages = document.getElementById('btnCancelFillImages');
   const btnStartFillImages = document.getElementById('btnStartFillImages');
+  const adminLockedState = document.getElementById('adminLockedState');
+  const adminUnlockedState = document.getElementById('adminUnlockedState');
+  const adminPinInput = document.getElementById('adminPinInput');
+  const btnUnlockAdmin = document.getElementById('btnUnlockAdmin');
+  const btnLockAdmin = document.getElementById('btnLockAdmin');
   let progressPollingTimer = null;
 
   // Live Session Checker Elements
@@ -109,10 +214,236 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function init() {
     applyTheme(currentTheme);
+    updateAdminUI();
     setupEventListeners();
     renderSkeletons();
+    await restoreStaffSession();
     await loadStats();
     await fetchProducts();
+  }
+
+  function isStaffLoggedInActive() {
+    return Boolean(staffUser && !staffUser.mustChangePassword && staffCsrfToken);
+  }
+
+  function hasStaffAdminSession() {
+    return Boolean(staffUser && staffUser.role === 'admin' && !staffUser.mustChangePassword && staffCsrfToken);
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatVietnamDateTime(isoStr) {
+    if (!isoStr) return '—';
+    try {
+      return new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(new Date(isoStr));
+    } catch (e) {
+      return isoStr;
+    }
+  }
+
+  function toLocalDatetimeInputValue(date = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  async function refreshUnreadReportsBadge() {
+    if (!isStaffLoggedInActive() || !staffUnreadBadge) {
+      if (staffUnreadBadge) staffUnreadBadge.style.display = 'none';
+      document.dispatchEvent(new CustomEvent('cobe:report-unread', { detail: 0 }));
+      return;
+    }
+    try {
+      const res = await fetch('/api/stock-reports?page=1&limit=1', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      const count = Number(data.unreadCount || 0);
+      document.dispatchEvent(new CustomEvent('cobe:report-unread', { detail: count }));
+      if (count > 0) {
+        staffUnreadBadge.textContent = String(count);
+        staffUnreadBadge.style.display = 'inline-block';
+      } else {
+        staffUnreadBadge.style.display = 'none';
+      }
+    } catch (e) {}
+  }
+
+  function updateAdminUI() {
+    const showAdminHeaderTools = hasStaffAdminSession();
+    if (btnPartnerApi) btnPartnerApi.style.display = showAdminHeaderTools ? 'inline-flex' : 'none';
+    if (btnOpenExtModal) btnOpenExtModal.style.display = showAdminHeaderTools ? 'inline-flex' : 'none';
+    if (btnOpenSync) btnOpenSync.style.display = showAdminHeaderTools ? 'inline-flex' : 'none';
+
+    isAdminMode = Boolean(adminToken) || showAdminHeaderTools;
+    if (adminLockedState) adminLockedState.style.display = isAdminMode ? 'none' : 'flex';
+    if (adminUnlockedState) adminUnlockedState.style.display = isAdminMode ? 'flex' : 'none';
+    if (btnRefreshImageModal) {
+      btnRefreshImageModal.style.display = isAdminMode && currentLightboxProduct ? 'inline-flex' : 'none';
+    }
+    if (btnReportStockModal) {
+      btnReportStockModal.style.display = isStaffLoggedInActive() && currentLightboxProduct ? 'inline-flex' : 'none';
+    }
+  }
+
+  function updateStaffAuthUI() {
+    if (staffUser) {
+      if (btnStaffLogin) btnStaffLogin.style.display = 'none';
+      if (staffAccountWrap) staffAccountWrap.style.display = 'inline-block';
+      if (staffDisplayNameLabel) staffDisplayNameLabel.textContent = staffUser.displayName || staffUser.username;
+      if (staffMenuFullName) staffMenuFullName.textContent = staffUser.displayName || staffUser.username;
+      if (staffMenuRoleBadge) {
+        staffMenuRoleBadge.textContent = staffUser.role === 'admin' ? 'ADMIN' : 'STAFF';
+        staffMenuRoleBadge.classList.toggle('is-admin', staffUser.role === 'admin');
+      }
+      if (menuAdminStaffLink) {
+        menuAdminStaffLink.style.display =
+          staffUser.role === 'admin' && !staffUser.mustChangePassword ? 'flex' : 'none';
+      }
+      if (menuAdminReportsLink) {
+        menuAdminReportsLink.style.display =
+          staffUser.role === 'admin' && !staffUser.mustChangePassword ? 'flex' : 'none';
+      }
+      if (menuMyReportsBtn) {
+        menuMyReportsBtn.style.display = !staffUser.mustChangePassword ? 'flex' : 'none';
+      }
+      refreshUnreadReportsBadge();
+    } else {
+      if (btnStaffLogin) btnStaffLogin.style.display = 'inline-flex';
+      if (staffAccountWrap) staffAccountWrap.style.display = 'none';
+      if (staffAccountDropdown) staffAccountDropdown.style.display = 'none';
+      if (staffUnreadBadge) staffUnreadBadge.style.display = 'none';
+    }
+    if (!staffUser && myReportsModal?.style.display === 'flex') {
+      closeMyReportsModal();
+      if (myReportsListBody) myReportsListBody.textContent = '';
+      if (myReportDetailContent) myReportDetailContent.textContent = '';
+    }
+    updateAdminUI();
+    document.dispatchEvent(new CustomEvent('cobe:staff-state', { detail: {
+      authenticated: isStaffLoggedInActive(),
+      displayName: staffUser ? (staffUser.displayName || staffUser.username) : '',
+      role: staffUser?.role || '',
+      mustChangePassword: Boolean(staffUser?.mustChangePassword)
+    } }));
+  }
+
+  function openStaffLoginModal() {
+    if (!staffLoginModal) return;
+    if (staffLoginFeedback) staffLoginFeedback.style.display = 'none';
+    if (staffLoginForm) staffLoginForm.reset();
+    if (staffLoginPassword) staffLoginPassword.type = 'password';
+    const eyeOpen = document.getElementById('iconEyeOpen');
+    const eyeClosed = document.getElementById('iconEyeClosed');
+    if (eyeOpen) eyeOpen.style.display = 'block';
+    if (eyeClosed) eyeClosed.style.display = 'none';
+    staffLoginModal.style.display = 'flex';
+    if (staffLoginUsername) staffLoginUsername.focus();
+  }
+
+  function closeStaffLoginModal() {
+    if (staffLoginModal) staffLoginModal.style.display = 'none';
+  }
+
+  function openStaffChangePwModal(forced = false) {
+    if (!staffChangePasswordModal) return;
+    if (staffChangePwFeedback) staffChangePwFeedback.style.display = 'none';
+    if (staffChangePasswordForm) staffChangePasswordForm.reset();
+    if (staffForcePwNotice) staffForcePwNotice.style.display = forced ? 'block' : 'none';
+    if (staffForcePwActions) staffForcePwActions.style.display = forced ? 'flex' : 'none';
+    if (btnCloseStaffChangePw) btnCloseStaffChangePw.style.display = forced ? 'none' : 'inline-flex';
+    staffChangePasswordModal.dataset.forced = forced ? '1' : '0';
+    staffChangePasswordModal.style.display = 'flex';
+    if (staffCurrentPassword) staffCurrentPassword.focus();
+  }
+
+  function closeStaffChangePwModal() {
+    if (!staffChangePasswordModal) return;
+    if (staffChangePasswordModal.dataset.forced === '1') return;
+    staffChangePasswordModal.style.display = 'none';
+  }
+
+  async function restoreStaffSession() {
+    try {
+      const res = await fetch('/api/staff-auth/me', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!res.ok) {
+        staffUser = null;
+        staffCsrfToken = '';
+        updateStaffAuthUI();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data.success && data.authenticated && data.user) {
+        staffUser = data.user;
+        staffCsrfToken = data.csrfToken || '';
+        updateStaffAuthUI();
+        if (staffUser.mustChangePassword) {
+          openStaffChangePwModal(true);
+        }
+      } else {
+        staffUser = null;
+        staffCsrfToken = '';
+        updateStaffAuthUI();
+      }
+    } catch (e) {
+      staffUser = null;
+      staffCsrfToken = '';
+      updateStaffAuthUI();
+    }
+  }
+
+  async function performStaffLogout() {
+    if (!navigator.onLine) {
+      showToast('Cần kết nối mạng để đăng xuất an toàn.');
+      return;
+    }
+    try {
+      const response = await fetch('/api/staff-auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': staffCsrfToken
+        },
+        body: '{}'
+      });
+      if (!response.ok && response.status !== 401) {
+        showToast('Chưa thể đăng xuất. Vui lòng thử lại.');
+        return;
+      }
+    } catch (e) {
+      showToast('Chưa thể đăng xuất do lỗi kết nối. Vui lòng thử lại.');
+      return;
+    }
+    staffUser = null;
+    staffCsrfToken = '';
+    if (staffChangePasswordModal) {
+      staffChangePasswordModal.dataset.forced = '0';
+      staffChangePasswordModal.style.display = 'none';
+    }
+    updateStaffAuthUI();
+    renderProducts(allProducts);
+    showToast('Đã đăng xuất tài khoản nhân viên.');
   }
 
   // Helper: Kiểm tra phiên đăng nhập MShopKeeper (LevelDB hoặc Token nhập vào)
@@ -212,6 +543,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Setup Event Listeners
   function setupEventListeners() {
+    document.addEventListener('cobe:mobile-action', event => {
+      switch (event.detail) {
+        case 'login': openStaffLoginModal(); break;
+        case 'lookup': closeMyReportsModal(); break;
+        case 'reports':
+          if (isStaffLoggedInActive()) openMyReportsModal();
+          else openStaffLoginModal();
+          break;
+        case 'password':
+          if (staffUser) openStaffChangePwModal(Boolean(staffUser.mustChangePassword));
+          else openStaffLoginModal();
+          break;
+        case 'logout': performStaffLogout(); break;
+        case 'sync': if (hasStaffAdminSession()) openSyncModal(); break;
+        case 'extension': openExtensionModal(); break;
+        case 'session': restoreStaffSession(); break;
+      }
+    });
     // Search input with debounce
     searchInput.addEventListener('input', (e) => {
       currentSearch = e.target.value.trim();
@@ -370,6 +719,316 @@ document.addEventListener('DOMContentLoaded', () => {
         copyToClipboard(currentLightboxProduct.sku, `Đã copy mã: ${currentLightboxProduct.sku}`);
       }
     });
+
+    if (btnRefreshImageModal) {
+      btnRefreshImageModal.addEventListener('click', () => {
+        if (currentLightboxProduct) {
+          window.refreshProductImage(currentLightboxProduct.sku, btnRefreshImageModal);
+        }
+      });
+    }
+
+    async function handleAdminUnlock() {
+      const pin = adminPinInput ? adminPinInput.value.trim() : '';
+      if (!pin) {
+        showSyncFeedback('Vui lòng nhập mã PIN Admin.', 'error');
+        if (adminPinInput) adminPinInput.focus();
+        return;
+      }
+      if (btnUnlockAdmin) btnUnlockAdmin.disabled = true;
+      try {
+        const res = await fetch('/api/sync/verify-pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          adminToken = data.adminToken || '';
+          isAdminMode = Boolean(adminToken);
+          if (adminToken) sessionStorage.setItem('cobe_admin_token', adminToken);
+          if (adminPinInput) adminPinInput.value = '';
+          updateAdminUI();
+          renderProducts(allProducts);
+          showSyncFeedback(data.message || 'Đã bật quyền Admin!', 'success');
+          showToast('Đã bật quyền Quản trị!');
+        } else {
+          showSyncFeedback(data.message || 'Mã PIN Admin không đúng.', 'error');
+        }
+      } catch (err) {
+        showSyncFeedback('Lỗi kết nối khi xác thực Admin: ' + err.message, 'error');
+      } finally {
+        if (btnUnlockAdmin) btnUnlockAdmin.disabled = false;
+      }
+    }
+
+    if (btnUnlockAdmin) {
+      btnUnlockAdmin.addEventListener('click', handleAdminUnlock);
+    }
+    if (adminPinInput) {
+      adminPinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleAdminUnlock();
+      });
+    }
+    if (btnLockAdmin) {
+      btnLockAdmin.addEventListener('click', () => {
+        adminToken = '';
+        isAdminMode = false;
+        sessionStorage.removeItem('cobe_admin_token');
+        updateAdminUI();
+        renderProducts(allProducts);
+        showToast('Đã khóa chế độ Quản trị.');
+      });
+    }
+
+    // Staff Auth Events
+    if (btnStaffLogin) {
+      btnStaffLogin.addEventListener('click', openStaffLoginModal);
+    }
+    if (btnCloseStaffLogin) {
+      btnCloseStaffLogin.addEventListener('click', closeStaffLoginModal);
+    }
+    if (staffLoginBackdrop) {
+      staffLoginBackdrop.addEventListener('click', closeStaffLoginModal);
+    }
+    const btnToggleLoginPassword = document.getElementById('btnToggleLoginPassword');
+    if (btnToggleLoginPassword && staffLoginPassword) {
+      btnToggleLoginPassword.addEventListener('click', () => {
+        const show = staffLoginPassword.type === 'password';
+        staffLoginPassword.type = show ? 'text' : 'password';
+        const eyeOpen = document.getElementById('iconEyeOpen');
+        const eyeClosed = document.getElementById('iconEyeClosed');
+        if (eyeOpen) eyeOpen.style.display = show ? 'none' : 'block';
+        if (eyeClosed) eyeClosed.style.display = show ? 'block' : 'none';
+        btnToggleLoginPassword.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      });
+    }
+    if (btnStaffMenuToggle && staffAccountDropdown) {
+      btnStaffMenuToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = staffAccountDropdown.style.display === 'block';
+        staffAccountDropdown.style.display = isOpen ? 'none' : 'block';
+        btnStaffMenuToggle.setAttribute('aria-expanded', String(!isOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (staffAccountWrap && !staffAccountWrap.contains(e.target)) {
+          staffAccountDropdown.style.display = 'none';
+          btnStaffMenuToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+    if (menuChangePasswordBtn) {
+      menuChangePasswordBtn.addEventListener('click', () => {
+        if (staffAccountDropdown) staffAccountDropdown.style.display = 'none';
+        openStaffChangePwModal(Boolean(staffUser && staffUser.mustChangePassword));
+      });
+    }
+    if (menuLogoutBtn) {
+      menuLogoutBtn.addEventListener('click', () => {
+        if (staffAccountDropdown) staffAccountDropdown.style.display = 'none';
+        performStaffLogout();
+      });
+    }
+    if (menuMyReportsBtn) {
+      menuMyReportsBtn.addEventListener('click', () => {
+        if (staffAccountDropdown) staffAccountDropdown.style.display = 'none';
+        openMyReportsModal();
+      });
+    }
+    if (btnReportStockModal) {
+      btnReportStockModal.addEventListener('click', () => {
+        if (currentLightboxProduct) {
+          window.openStockReportModal(currentLightboxProduct.sku);
+        }
+      });
+    }
+    if (btnCloseStockReport) btnCloseStockReport.addEventListener('click', closeStockReportModal);
+    if (stockReportBackdrop) stockReportBackdrop.addEventListener('click', closeStockReportModal);
+    if (btnCloseMyReports) btnCloseMyReports.addEventListener('click', closeMyReportsModal);
+    if (myReportsBackdrop) myReportsBackdrop.addEventListener('click', closeMyReportsModal);
+    if (myReportsStatusFilter) {
+      myReportsStatusFilter.addEventListener('change', () => {
+        myReportsPage = 1;
+        loadMyReportsList();
+      });
+    }
+    if (btnRefreshMyReports) btnRefreshMyReports.addEventListener('click', loadMyReportsList);
+    if (btnMyReportsPrev) {
+      btnMyReportsPrev.addEventListener('click', () => {
+        if (myReportsPage > 1) { myReportsPage--; loadMyReportsList(); }
+      });
+    }
+    if (btnMyReportsNext) {
+      btnMyReportsNext.addEventListener('click', () => {
+        if (myReportsPage < myReportsTotalPages) { myReportsPage++; loadMyReportsList(); }
+      });
+    }
+    if (btnBackMyReportsList) {
+      btnBackMyReportsList.addEventListener('click', () => {
+        myReportsDetailView.style.display = 'none';
+        myReportsListView.style.display = 'block';
+      });
+    }
+
+    if (srTypeTabs) {
+      srTypeTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('.sr-type-btn');
+        if (!btn) return;
+        setStockReportType(btn.dataset.type, true);
+      });
+    }
+    if (btnSrBackEdit) {
+      btnSrBackEdit.addEventListener('click', () => {
+        srConfirmStep.style.display = 'none';
+        stockReportForm.style.display = 'flex';
+        if (srConfirmFeedback) srConfirmFeedback.style.display = 'none';
+      });
+    }
+    if (stockReportForm) {
+      stockReportForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleStockReportPreview();
+      });
+    }
+    if (btnSrFinalSubmit) {
+      btnSrFinalSubmit.addEventListener('click', submitStockReportFinal);
+    }
+    if (btnCloseStaffChangePw) {
+      btnCloseStaffChangePw.addEventListener('click', closeStaffChangePwModal);
+    }
+    if (staffChangePwBackdrop) {
+      staffChangePwBackdrop.addEventListener('click', closeStaffChangePwModal);
+    }
+    if (btnForcePwLogout) {
+      btnForcePwLogout.addEventListener('click', performStaffLogout);
+    }
+    if (btnForcePwBackPublic) {
+      btnForcePwBackPublic.addEventListener('click', () => {
+        if (staffChangePasswordModal) {
+          staffChangePasswordModal.dataset.forced = '0';
+          staffChangePasswordModal.style.display = 'none';
+        }
+      });
+    }
+
+    if (staffLoginForm) {
+      staffLoginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = staffLoginUsername ? staffLoginUsername.value.trim() : '';
+        const password = staffLoginPassword ? staffLoginPassword.value : '';
+        if (staffLoginFeedback) staffLoginFeedback.style.display = 'none';
+        if (btnSubmitStaffLogin) {
+          btnSubmitStaffLogin.disabled = true;
+          btnSubmitStaffLogin.textContent = 'Đang đăng nhập...';
+        }
+
+        try {
+          const res = await fetch('/api/staff-auth/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            if (staffLoginFeedback) {
+              staffLoginFeedback.textContent = data.message || 'Đăng nhập thất bại.';
+              staffLoginFeedback.className = 'feedback-banner error';
+              staffLoginFeedback.style.display = 'block';
+            }
+            return;
+          }
+
+          staffUser = data.user;
+          staffCsrfToken = data.csrfToken || '';
+          closeStaffLoginModal();
+          updateStaffAuthUI();
+          renderProducts(allProducts);
+          showToast(`Xin chào ${staffUser.displayName || staffUser.username}!`);
+
+          if (staffUser.mustChangePassword) {
+            openStaffChangePwModal(true);
+          }
+        } catch (err) {
+          if (staffLoginFeedback) {
+            staffLoginFeedback.textContent = 'Lỗi kết nối máy chủ: ' + err.message;
+            staffLoginFeedback.className = 'feedback-banner error';
+            staffLoginFeedback.style.display = 'block';
+          }
+        } finally {
+          if (btnSubmitStaffLogin) {
+            btnSubmitStaffLogin.disabled = false;
+            btnSubmitStaffLogin.textContent = 'Đăng nhập';
+          }
+        }
+      });
+    }
+
+    if (staffChangePasswordForm) {
+      staffChangePasswordForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const currentPassword = staffCurrentPassword ? staffCurrentPassword.value : '';
+        const newPassword = staffNewPassword ? staffNewPassword.value : '';
+        const confirmPassword = staffConfirmPassword ? staffConfirmPassword.value : '';
+        if (staffChangePwFeedback) staffChangePwFeedback.style.display = 'none';
+
+        if (newPassword !== confirmPassword) {
+          if (staffChangePwFeedback) {
+            staffChangePwFeedback.textContent = 'Xác nhận mật khẩu mới không khớp.';
+            staffChangePwFeedback.className = 'feedback-banner error';
+            staffChangePwFeedback.style.display = 'block';
+          }
+          return;
+        }
+
+        if (btnSubmitChangePw) {
+          btnSubmitChangePw.disabled = true;
+          btnSubmitChangePw.textContent = 'Đang cập nhật...';
+        }
+
+        try {
+          const res = await fetch('/api/staff-auth/change-password', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-csrf-token': staffCsrfToken
+            },
+            body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            if (staffChangePwFeedback) {
+              staffChangePwFeedback.textContent = data.message || 'Đổi mật khẩu thất bại.';
+              staffChangePwFeedback.className = 'feedback-banner error';
+              staffChangePwFeedback.style.display = 'block';
+            }
+            return;
+          }
+
+          staffUser = data.user;
+          staffCsrfToken = data.csrfToken || staffCsrfToken;
+          if (staffChangePasswordModal) {
+            staffChangePasswordModal.dataset.forced = '0';
+            staffChangePasswordModal.style.display = 'none';
+          }
+          updateStaffAuthUI();
+          renderProducts(allProducts);
+          showToast('Đổi mật khẩu thành công!');
+        } catch (err) {
+          if (staffChangePwFeedback) {
+            staffChangePwFeedback.textContent = 'Lỗi kết nối: ' + err.message;
+            staffChangePwFeedback.className = 'feedback-banner error';
+            staffChangePwFeedback.style.display = 'block';
+          }
+        } finally {
+          if (btnSubmitChangePw) {
+            btnSubmitChangePw.disabled = false;
+            btnSubmitChangePw.textContent = 'Xác nhận đổi mật khẩu';
+          }
+        }
+      });
+    }
 
     // Extension Modal Events
     if (btnOpenExtModal) {
@@ -681,6 +1340,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showSyncFeedback(data.message, 'success');
             await loadStats();
             await fetchProducts();
+            startProgressPolling('images');
             showToast('Đã đồng bộ kho MShopKeeper thành công!');
           } else {
             updateSyncProgressUI({
@@ -1099,6 +1759,81 @@ document.addEventListener('DOMContentLoaded', () => {
     paginationNav.innerHTML = html;
   }
 
+  // Shared Size Comparison Helper (numeric -> standard letter -> freesize/one size -> other -> empty)
+  function getSizeSortKey(size) {
+    const raw = String(size ?? '').trim();
+    if (!raw) {
+      return { category: 4, value: 0, text: '' };
+    }
+
+    // 1. Numeric size (integers and decimals, e.g. 29, 39.5)
+    if (/^\d+(?:\.\d+)?$/.test(raw)) {
+      return { category: 0, value: Number(raw), text: raw };
+    }
+
+    const upper = raw.toUpperCase();
+
+    // 2. Standard letter sizes (XXS < XS < S < M < L < XL < XXL/2XL < XXXL/3XL < 4XL < 5XL...)
+    const fixedLetterRanks = {
+      S: 3,
+      M: 4,
+      L: 5
+    };
+    if (Object.prototype.hasOwnProperty.call(fixedLetterRanks, upper)) {
+      return { category: 1, value: fixedLetterRanks[upper], text: upper };
+    }
+
+    const xSmallMatch = upper.match(/^(X+)S$/);
+    if (xSmallMatch) {
+      return { category: 1, value: 3 - xSmallMatch[1].length, text: upper };
+    }
+
+    const numSmallMatch = upper.match(/^(\d+)XS$/);
+    if (numSmallMatch) {
+      return { category: 1, value: 3 - Number(numSmallMatch[1]), text: upper };
+    }
+
+    const xLargeMatch = upper.match(/^(X+)L$/);
+    if (xLargeMatch) {
+      return { category: 1, value: 5 + xLargeMatch[1].length, text: upper };
+    }
+
+    const numLargeMatch = upper.match(/^(\d+)XL$/);
+    if (numLargeMatch) {
+      const count = Number(numLargeMatch[1]);
+      if (count >= 1) {
+        return { category: 1, value: 5 + count, text: upper };
+      }
+    }
+
+    // 3. FREESIZE / ONE SIZE
+    if (/^(?:FREE\s*-?\s*SIZE|ONE\s*-?\s*SIZE)$/.test(upper)) {
+      return { category: 2, value: 0, text: upper };
+    }
+
+    // 4. Other labels (natural sort)
+    return { category: 3, value: 0, text: raw };
+  }
+
+  function compareSizes(sizeA, sizeB) {
+    const keyA = getSizeSortKey(sizeA);
+    const keyB = getSizeSortKey(sizeB);
+
+    if (keyA.category !== keyB.category) {
+      return keyA.category - keyB.category;
+    }
+
+    if (keyA.category === 0 || keyA.category === 1) {
+      return keyA.value - keyB.value;
+    }
+
+    if (keyA.category === 3) {
+      return keyA.text.localeCompare(keyB.text, 'vi', { numeric: true, sensitivity: 'base' });
+    }
+
+    return 0;
+  }
+
   // Render Product Cards
   function renderProducts(products) {
     if (!products || products.length === 0) {
@@ -1135,7 +1870,9 @@ document.addEventListener('DOMContentLoaded', () => {
       // Colors & Sizes HTML (Hide sizes that are out of stock)
       const matrixHtml = Object.keys(colorGroups).map(color => {
         const sizes = colorGroups[color];
-        const inStockSizes = sizes.filter(v => Number(v.stock) > 0);
+        const inStockSizes = sizes
+          .filter(v => Number(v.stock) > 0)
+          .sort((a, b) => compareSizes(a.size, b.size));
 
         let sizePillsHtml = '';
         if (inStockSizes.length > 0) {
@@ -1231,20 +1968,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
           <!-- Card Lower: Actions -->
           <div class="card-action-bar">
-            <button class="btn-card-tool btn-copy-msg" onclick="copyStockMessage('${product.sku}')">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              Sao chép báo khách
-            </button>
-            <button class="btn-card-tool btn-photo-tool" onclick="openLightboxBySku('${product.sku}')">
+            <button class="btn-card-tool btn-photo-tool" onclick="openLightboxBySku('${product.sku}')" title="Xem & Tải ảnh">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
                 <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
                 <circle cx="9" cy="9" r="2"/>
                 <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
               </svg>
-              Xem & Tải ảnh
+              <span>Xem</span>
             </button>
+            ${isAdminMode ? `
+            <button class="btn-card-tool btn-refresh-image-admin ${refreshingImageSkus.has(String(product.sku || '').toUpperCase()) ? 'is-refreshing' : ''}"
+                    data-refresh-sku="${product.sku}"
+                    title="Cập nhật ảnh mới"
+                    onclick="refreshProductImage('${product.sku}', this)"
+                    ${refreshingImageSkus.has(String(product.sku || '').toUpperCase()) ? 'disabled' : ''}>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M2.5 22v-6h6"/>
+                <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"/>
+              </svg>
+              <span>${refreshingImageSkus.has(String(product.sku || '').toUpperCase()) ? 'Đang cập nhật...' : 'Cập nhật'}</span>
+            </button>
+            ` : ''}
+            ${isStaffLoggedInActive() ? `
+            <button class="btn-card-tool btn-report-stock" onclick="openStockReportModal('${product.sku}')" title="Báo tồn thực tế">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                <path d="M9 14l2 2 4-4"/>
+              </svg>
+              <span>Check size</span>
+            </button>
+            ` : ''}
           </div>
         </article>
       `;
@@ -1296,7 +2050,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     Object.keys(colorGroups).forEach(color => {
-      const inStockSizes = colorGroups[color].filter(v => Number(v.stock) > 0);
+      const inStockSizes = colorGroups[color]
+        .filter(v => Number(v.stock) > 0)
+        .sort((a, b) => compareSizes(a.size, b.size));
       if (inStockSizes.length > 0) {
         const sizeStrs = inStockSizes.map(v => `${v.size}: còn ${v.stock}`);
         lines.push(`• ${color}: [${sizeStrs.join(', ')}]`);
@@ -1308,6 +2064,599 @@ document.addEventListener('DOMContentLoaded', () => {
     const fullMessage = lines.join('\n');
     copyToClipboard(fullMessage, `Đã copy báo tồn mã ${sku} để gửi khách!`);
   };
+
+  // Active Single Product Image Refresh (Admin Only)
+  window.refreshProductImage = async function(sku, btnEl) {
+    const skuKey = String(sku || '').toUpperCase().trim();
+    const canUseStaffAdmin = hasStaffAdminSession();
+    if (!skuKey || (!canUseStaffAdmin && (!isAdminMode || !adminToken))) {
+      showToast('Vui lòng đăng nhập Admin hoặc mở khóa quyền Admin trong mục Đồng bộ trước.');
+      return;
+    }
+    if (refreshingImageSkus.has(skuKey)) {
+      return;
+    }
+
+    const product = allProducts.find(p => String(p.sku || '').toUpperCase().trim() === skuKey);
+    refreshingImageSkus.add(skuKey);
+
+    const targetButtons = [];
+    document.querySelectorAll(`[data-refresh-sku="${sku}"]`).forEach(el => targetButtons.push(el));
+    if (btnEl && !targetButtons.includes(btnEl)) targetButtons.push(btnEl);
+    if (btnRefreshImageModal && currentLightboxProduct && String(currentLightboxProduct.sku || '').toUpperCase().trim() === skuKey) {
+      if (!targetButtons.includes(btnRefreshImageModal)) targetButtons.push(btnRefreshImageModal);
+    }
+
+    const originalStates = targetButtons.map(el => ({ el, html: el.innerHTML }));
+    targetButtons.forEach(el => {
+      el.disabled = true;
+      el.classList.add('is-refreshing');
+      el.innerHTML = '<span>Đang cập nhật...</span>';
+    });
+
+    try {
+      const reqHeaders = { 'Content-Type': 'application/json' };
+      if (canUseStaffAdmin) {
+        reqHeaders['x-csrf-token'] = staffCsrfToken;
+      } else {
+        reqHeaders['x-admin-token'] = adminToken;
+      }
+
+      const res = await fetch('/api/sync/refresh-product-image', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: reqHeaders,
+        body: JSON.stringify({
+          sku: product ? product.sku : sku,
+          productId: product ? product.id : undefined
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401 && data.code === 'ADMIN_AUTH_REQUIRED') {
+        adminToken = '';
+        isAdminMode = false;
+        sessionStorage.removeItem('cobe_admin_token');
+        updateAdminUI();
+        renderProducts(allProducts);
+        showToast('Phiên Admin đã hết hạn, vui lòng mở khóa lại.');
+        return;
+      }
+
+      if (!res.ok || !data.success) {
+        if (data.requiresLocalServer) {
+          showToast(data.message || 'Thao tác cập nhật ảnh cần thực hiện tại máy tính cửa hàng (Local Server).');
+        } else {
+          showToast(data.message || 'Cập nhật ảnh thất bại, giữ nguyên ảnh cũ.');
+        }
+        return;
+      }
+
+      if (data.product) {
+        const idx = allProducts.findIndex(p =>
+          (data.product.id && p.id === data.product.id) ||
+          String(p.sku || '').toUpperCase().trim() === skuKey
+        );
+        if (idx !== -1) {
+          allProducts[idx] = { ...allProducts[idx], ...data.product };
+        }
+
+        const cardImg = document.querySelector(`.product-card[data-sku="${sku}"] .product-photo-link img`);
+        if (cardImg && data.product.imageUrl) {
+          cardImg.src = data.product.imageUrl;
+        }
+
+        if (currentLightboxProduct && String(currentLightboxProduct.sku || '').toUpperCase().trim() === skuKey) {
+          currentLightboxProduct = { ...currentLightboxProduct, ...data.product };
+          lightboxImg.src = data.product.imageUrl;
+          btnDownloadImg.href = data.product.imageUrl;
+        }
+      }
+
+      showToast(data.message || `Đã cập nhật ảnh mới cho ${sku}!`);
+    } catch (err) {
+      showToast('Lỗi kết nối khi cập nhật ảnh: ' + err.message);
+    } finally {
+      refreshingImageSkus.delete(skuKey);
+      originalStates.forEach(({ el, html }) => {
+        el.disabled = false;
+        el.classList.remove('is-refreshing');
+        el.innerHTML = html;
+      });
+    }
+  };
+
+  // ==========================================
+  // STAFF PHYSICAL STOCK REPORT & MY REPORTS
+  // ==========================================
+  function setStockReportType(nextType, clearOtherInputs = false) {
+    srState.reportType = nextType;
+    if (srTypeTabs) {
+      srTypeTabs.querySelectorAll('.sr-type-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.type === nextType);
+      });
+    }
+    if (srPaneAvailableSizes) srPaneAvailableSizes.style.display = nextType === 'available_sizes' ? 'block' : 'none';
+    if (srPaneSizeQuantities) srPaneSizeQuantities.style.display = nextType === 'size_quantities' ? 'block' : 'none';
+    if (srPaneTotalQuantity) srPaneTotalQuantity.style.display = nextType === 'total_quantity' ? 'block' : 'none';
+
+    if (clearOtherInputs) {
+      if (nextType !== 'available_sizes' && srAvailableSizesList) {
+        srAvailableSizesList.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+      }
+      if (nextType !== 'size_quantities' && srSizeQuantitiesList) {
+        srSizeQuantitiesList.querySelectorAll('input[type="number"]').forEach(inp => { inp.value = ''; });
+      }
+      if (nextType !== 'total_quantity' && srTotalQtyInput) {
+        srTotalQtyInput.value = '';
+      }
+    }
+  }
+
+  function closeStockReportModal() {
+    if (stockReportModal) stockReportModal.style.display = 'none';
+  }
+
+  window.openStockReportModal = function(sku, resubmitReport = null) {
+    if (!isStaffLoggedInActive()) {
+      showToast('Vui lòng đăng nhập nhân viên để báo tồn thực tế.');
+      return;
+    }
+    const product = allProducts.find(p => String(p.sku || '').toUpperCase() === String(sku || '').toUpperCase());
+    if (!product) {
+      showToast('Không tìm thấy sản phẩm trong danh sách hiện tại.');
+      return;
+    }
+
+    srState = {
+      product,
+      resubmitReportId: resubmitReport ? resubmitReport.id : null,
+      reportType: resubmitReport ? resubmitReport.reportType : 'available_sizes',
+      pendingPayload: null,
+      idempotencyKey: `sr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    };
+
+    if (stockReportModalTitle) {
+      stockReportModalTitle.textContent = resubmitReport
+        ? `Bổ Sung Báo Cáo ${resubmitReport.reportCode}`
+        : 'Báo Tồn Thực Tế';
+    }
+    if (stockReportModalSubtitle) {
+      stockReportModalSubtitle.textContent = resubmitReport
+        ? `Gửi lại phiên bản ${Number(resubmitReport.currentRevision || 1) + 1} sau yêu cầu kiểm tra lại`
+        : 'Ghi nhận số liệu kiểm đếm thực tế tại cửa hàng';
+    }
+
+    if (srProductImg) srProductImg.src = product.imageUrl || '/images/placeholder.svg';
+    if (srProductSku) srProductSku.textContent = `${product.sku} • Màu: ${product.color || 'Tiêu chuẩn'}`;
+    if (srProductName) srProductName.textContent = product.name;
+    if (srProductRef) {
+      srProductRef.textContent = `Tồn hệ thống tham khảo: ${product.totalStock} chiếc (cập nhật lúc ${formatVietnamDateTime(product.updatedAt)})`;
+    }
+
+    // Include ALL catalog variants (even stock === 0), sorted with shared compareSizes
+    const sortedVariants = [...(product.variants || [])].sort((a, b) => compareSizes(a.size, b.size));
+
+    const preCheckedSkus = new Set(
+      resubmitReport && resubmitReport.reportType === 'available_sizes'
+        ? (resubmitReport.payload.availableVariants || []).map(v => String(v.skuVariant).toUpperCase())
+        : []
+    );
+    const preQtyMap = new Map(
+      resubmitReport && resubmitReport.reportType === 'size_quantities'
+        ? (resubmitReport.payload.items || []).map(it => [String(it.skuVariant).toUpperCase(), it.countedQty])
+        : []
+    );
+
+    if (srAvailableSizesList) {
+      srAvailableSizesList.innerHTML = sortedVariants.map(v => {
+        const vSku = v.skuVariant || `${product.sku}-${v.size}`;
+        const checked = preCheckedSkus.has(String(vSku).toUpperCase()) ? 'checked' : '';
+        return `
+          <label class="sr-size-check">
+            <input type="checkbox" value="${escapeHtml(vSku)}" data-size="${escapeHtml(v.size)}" ${checked}>
+            <span><strong>${escapeHtml(v.size)}</strong></span>
+            <span class="sys-ref">HT: ${Number(v.stock) || 0}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    if (srSizeQuantitiesList) {
+      srSizeQuantitiesList.innerHTML = sortedVariants.map(v => {
+        const vSku = v.skuVariant || `${product.sku}-${v.size}`;
+        const preVal = preQtyMap.has(String(vSku).toUpperCase()) ? preQtyMap.get(String(vSku).toUpperCase()) : '';
+        return `
+          <div class="sr-qty-row">
+            <div>
+              <div class="sr-qty-label">Size <strong>${escapeHtml(v.size)}</strong> <span style="font-size:0.72rem;color:var(--text-secondary);">(${escapeHtml(vSku)})</span></div>
+              <div class="sr-qty-sub">Tồn hệ thống tham khảo: ${Number(v.stock) || 0}</div>
+            </div>
+            <input type="number" class="staff-text-input sr-variant-qty-input"
+                   data-variant-sku="${escapeHtml(vSku)}"
+                   data-size="${escapeHtml(v.size)}"
+                   min="0" max="100000" step="1"
+                   placeholder="Bỏ trống"
+                   value="${preVal !== '' ? escapeHtml(String(preVal)) : ''}">
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (srTotalQtyInput) {
+      srTotalQtyInput.value =
+        resubmitReport && resubmitReport.reportType === 'total_quantity' && resubmitReport.payload.totalQty !== undefined
+          ? String(resubmitReport.payload.totalQty)
+          : '';
+    }
+    if (srCountedAt) {
+      srCountedAt.value = toLocalDatetimeInputValue(new Date());
+    }
+    if (srScope) srScope.value = (resubmitReport && resubmitReport.scope) || '';
+    if (srNote) srNote.value = (resubmitReport && resubmitReport.note) || '';
+    if (srFormFeedback) srFormFeedback.style.display = 'none';
+    if (srConfirmFeedback) srConfirmFeedback.style.display = 'none';
+
+    setStockReportType(srState.reportType, false);
+    srConfirmStep.style.display = 'none';
+    stockReportForm.style.display = 'flex';
+    stockReportModal.style.display = 'flex';
+  };
+
+  function handleStockReportPreview() {
+    if (srFormFeedback) srFormFeedback.style.display = 'none';
+    const product = srState.product;
+    if (!product) return;
+
+    const countedRaw = srCountedAt ? srCountedAt.value : '';
+    const countedDate = countedRaw ? new Date(countedRaw) : new Date();
+    if (!Number.isFinite(countedDate.getTime())) {
+      srFormFeedback.textContent = 'Thời điểm kiểm đếm không hợp lệ.';
+      srFormFeedback.className = 'feedback-banner error';
+      srFormFeedback.style.display = 'block';
+      return;
+    }
+
+    const body = {
+      productId: product.id,
+      productSku: product.sku,
+      reportType: srState.reportType,
+      countedAt: countedDate.toISOString(),
+      scope: srScope ? srScope.value.trim() : '',
+      note: srNote ? srNote.value.trim() : ''
+    };
+
+    let summaryLines = [
+      `<div><strong>Sản phẩm/Màu:</strong> ${escapeHtml(product.name)} (${escapeHtml(product.sku)} — ${escapeHtml(product.color || 'Tiêu chuẩn')})</div>`,
+      `<div><strong>Thời điểm kiểm đếm:</strong> ${escapeHtml(formatVietnamDateTime(body.countedAt))}</div>`
+    ];
+    if (body.scope) summaryLines.push(`<div><strong>Phạm vi:</strong> ${escapeHtml(body.scope)}</div>`);
+    if (body.note) summaryLines.push(`<div><strong>Ghi chú:</strong> ${escapeHtml(body.note)}</div>`);
+
+    if (srState.reportType === 'available_sizes') {
+      const selected = [];
+      const labels = [];
+      srAvailableSizesList.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+        selected.push(cb.value);
+        labels.push(cb.dataset.size || cb.value);
+      });
+      if (selected.length === 0) {
+        srFormFeedback.textContent = 'Vui lòng chọn ít nhất một size thực tế còn hàng.';
+        srFormFeedback.className = 'feedback-banner error';
+        srFormFeedback.style.display = 'block';
+        return;
+      }
+      body.availableVariantSkus = selected;
+      summaryLines.push(`<div><strong>Kiểu báo:</strong> Chỉ báo size còn hàng</div>`);
+      summaryLines.push(`<div><strong>Size còn hàng:</strong> ${escapeHtml(labels.join(', '))} <em>(các size khác không bị hiểu là hết hàng)</em></div>`);
+    } else if (srState.reportType === 'size_quantities') {
+      const items = [];
+      const displayParts = [];
+      let invalidMsg = '';
+      srSizeQuantitiesList.querySelectorAll('.sr-variant-qty-input').forEach(inp => {
+        const raw = inp.value.trim();
+        if (raw === '') return;
+        if (!/^\d+$/.test(raw)) {
+          invalidMsg = `Số lượng size ${inp.dataset.size} phải là số nguyên không âm.`;
+          return;
+        }
+        const qty = Number(raw);
+        if (!Number.isInteger(qty) || qty < 0 || qty > 100000) {
+          invalidMsg = `Số lượng size ${inp.dataset.size} vượt quá giới hạn cho phép.`;
+          return;
+        }
+        items.push({ skuVariant: inp.dataset.variantSku, countedQty: qty });
+        displayParts.push(`${inp.dataset.size}: ${qty}`);
+      });
+      if (invalidMsg) {
+        srFormFeedback.textContent = invalidMsg;
+        srFormFeedback.className = 'feedback-banner error';
+        srFormFeedback.style.display = 'block';
+        return;
+      }
+      if (items.length === 0) {
+        srFormFeedback.textContent = 'Vui lòng nhập số lượng cho ít nhất một size.';
+        srFormFeedback.className = 'feedback-banner error';
+        srFormFeedback.style.display = 'block';
+        return;
+      }
+      body.items = items;
+      summaryLines.push(`<div><strong>Kiểu báo:</strong> Báo số lượng theo size</div>`);
+      summaryLines.push(`<div><strong>Chi tiết:</strong> ${escapeHtml(displayParts.join(', '))}</div>`);
+    } else if (srState.reportType === 'total_quantity') {
+      const rawTotal = srTotalQtyInput ? srTotalQtyInput.value.trim() : '';
+      if (!/^\d+$/.test(rawTotal)) {
+        srFormFeedback.textContent = 'Vui lòng nhập tổng số lượng là số nguyên không âm.';
+        srFormFeedback.className = 'feedback-banner error';
+        srFormFeedback.style.display = 'block';
+        return;
+      }
+      const totalQty = Number(rawTotal);
+      if (!Number.isInteger(totalQty) || totalQty < 0 || totalQty > 100000) {
+        srFormFeedback.textContent = 'Tổng số lượng vượt quá giới hạn cho phép (0 - 100.000).';
+        srFormFeedback.className = 'feedback-banner error';
+        srFormFeedback.style.display = 'block';
+        return;
+      }
+      body.totalQty = totalQty;
+      summaryLines.push(`<div><strong>Kiểu báo:</strong> Tổng số lượng (riêng sản phẩm/màu này)</div>`);
+      summaryLines.push(`<div><strong>Tổng thực đếm:</strong> ${totalQty} chiếc</div>`);
+    }
+
+    srState.pendingPayload = body;
+    srConfirmSummary.innerHTML = summaryLines.join('');
+    if (srConfirmFeedback) srConfirmFeedback.style.display = 'none';
+    stockReportForm.style.display = 'none';
+    srConfirmStep.style.display = 'block';
+  }
+
+  async function submitStockReportFinal() {
+    if (!srState.pendingPayload) return;
+    if (!navigator.onLine) {
+      srConfirmFeedback.textContent = 'Đang mất mạng. Nội dung vẫn được giữ ở đây; hãy kết nối lại rồi bấm gửi.';
+      srConfirmFeedback.className = 'feedback-banner error';
+      srConfirmFeedback.style.display = 'block';
+      return;
+    }
+    if (srConfirmFeedback) srConfirmFeedback.style.display = 'none';
+    btnSrFinalSubmit.disabled = true;
+    btnSrFinalSubmit.textContent = 'Đang gửi báo cáo...';
+
+    const endpoint = srState.resubmitReportId
+      ? `/api/stock-reports/${encodeURIComponent(srState.resubmitReportId)}/resubmit`
+      : '/api/stock-reports';
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': staffCsrfToken,
+          'x-idempotency-key': srState.idempotencyKey
+        },
+        body: JSON.stringify({
+          ...srState.pendingPayload,
+          idempotencyKey: srState.idempotencyKey
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        srConfirmFeedback.textContent = data.message || 'Gửi báo cáo thất bại.';
+        srConfirmFeedback.className = 'feedback-banner error';
+        srConfirmFeedback.style.display = 'block';
+        return;
+      }
+
+      closeStockReportModal();
+      showToast(data.message || 'Đã gửi báo cáo tồn thực tế!');
+      refreshUnreadReportsBadge();
+      if (myReportsModal && myReportsModal.style.display === 'flex') {
+        myReportsDetailView.style.display = 'none';
+        myReportsListView.style.display = 'block';
+        loadMyReportsList();
+      }
+    } catch (err) {
+      // Keep form + same idempotencyKey so user can safely retry
+      srConfirmFeedback.textContent = 'Lỗi kết nối: ' + err.message + '. Bấm gửi lại để thử lại an toàn.';
+      srConfirmFeedback.className = 'feedback-banner error';
+      srConfirmFeedback.style.display = 'block';
+    } finally {
+      btnSrFinalSubmit.disabled = false;
+      btnSrFinalSubmit.textContent = 'Gửi báo cáo ngay';
+    }
+  }
+
+  function statusLabelText(st, recStatus = 'none') {
+    if (st === 'awaiting_misa_check') {
+      if (recStatus === 'reconciled') return 'Đã đối soát';
+      if (recStatus === 'mismatched') return 'Còn chênh lệch';
+      if (recStatus === 'insufficient_data') return 'Chưa đủ dữ liệu đối chiếu';
+      return 'Chờ kiểm kê trên MISA';
+    }
+    const map = {
+      pending: 'Chờ duyệt',
+      needs_recheck: 'Cần kiểm tra lại',
+      rejected: 'Đã từ chối'
+    };
+    return map[st] || st;
+  }
+
+  function reportTypeLabelText(rt) {
+    const map = {
+      available_sizes: 'Chỉ báo size còn',
+      size_quantities: 'Theo từng size',
+      total_quantity: 'Tổng số lượng'
+    };
+    return map[rt] || rt;
+  }
+
+  function openMyReportsModal() {
+    if (!myReportsModal) return;
+    myReportsPage = 1;
+    myReportsDetailView.style.display = 'none';
+    myReportsListView.style.display = 'block';
+    myReportsModal.style.display = 'flex';
+    document.dispatchEvent(new CustomEvent('cobe:mobile-view', { detail: 'reports' }));
+    loadMyReportsList();
+  }
+
+  function closeMyReportsModal() {
+    if (myReportsModal) myReportsModal.style.display = 'none';
+    document.dispatchEvent(new CustomEvent('cobe:mobile-view', { detail: 'lookup' }));
+  }
+
+  async function loadMyReportsList() {
+    if (!myReportsListBody) return;
+    myReportsListBody.innerHTML = '<div class="empty-state">Đang tải báo cáo của bạn...</div>';
+    const params = new URLSearchParams({
+      page: String(myReportsPage),
+      limit: '10',
+      status: myReportsStatusFilter ? myReportsStatusFilter.value : 'all'
+    });
+    try {
+      const res = await fetch(`/api/stock-reports?${params.toString()}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        myReportsListBody.innerHTML = `<div class="empty-state">${escapeHtml(data.message || 'Không tải được danh sách.')}</div>`;
+        return;
+      }
+      myReportsTotalPages = data.totalPages || 1;
+      if (myReportsPageInfo) myReportsPageInfo.textContent = `Trang ${data.page}/${myReportsTotalPages} • ${data.total} báo cáo`;
+      if (btnMyReportsPrev) btnMyReportsPrev.disabled = myReportsPage <= 1;
+      if (btnMyReportsNext) btnMyReportsNext.disabled = myReportsPage >= myReportsTotalPages;
+      refreshUnreadReportsBadge();
+
+      const items = data.items || [];
+      if (items.length === 0) {
+        myReportsListBody.innerHTML = '<div class="empty-state">Bạn chưa có báo cáo nào.</div>';
+        return;
+      }
+
+      myReportsListBody.innerHTML = items.map(r => `
+        <div class="sr-my-item ${r.staffNotifiedUnread ? 'unread' : ''}" data-report-id="${escapeHtml(r.id)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+            <strong>${escapeHtml(r.reportCode)} — ${escapeHtml(r.productSku)}</strong>
+            <span class="sr-status-pill sr-status-${escapeHtml(r.status)}">${escapeHtml(statusLabelText(r.status, r.reconciliationStatus))}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.2rem;">
+            ${escapeHtml(r.productName)} (${escapeHtml(r.productColor)}) • ${escapeHtml(reportTypeLabelText(r.reportType))}
+          </div>
+          <div style="font-size:0.74rem;color:var(--text-tertiary,#94a3b8);margin-top:0.15rem;">
+            Kiểm đếm: ${escapeHtml(formatVietnamDateTime(r.countedAt))} • Lần ${r.currentRevision}
+          </div>
+        </div>
+      `).join('');
+
+      myReportsListBody.querySelectorAll('.sr-my-item').forEach(el => {
+        el.addEventListener('click', () => openMyReportDetail(el.dataset.reportId));
+      });
+    } catch (e) {
+      myReportsListBody.innerHTML = '<div class="empty-state">Lỗi kết nối máy chủ.</div>';
+    }
+  }
+
+  function renderPayloadReadable(reportType, payload) {
+    if (reportType === 'available_sizes') {
+      const list = (payload.availableVariants || []).map(v => v.size || v.skuVariant);
+      return `Size còn hàng: <strong>${escapeHtml(list.join(', '))}</strong>`;
+    }
+    if (reportType === 'size_quantities') {
+      const list = (payload.items || []).map(it => `${it.size}: ${it.countedQty}`);
+      return `Số lượng theo size: <strong>${escapeHtml(list.join(', '))}</strong>`;
+    }
+    if (reportType === 'total_quantity') {
+      return `Tổng số lượng (màu này): <strong>${Number(payload.totalQty)}</strong>`;
+    }
+    return '';
+  }
+
+  async function openMyReportDetail(reportId) {
+    myReportsListView.style.display = 'none';
+    myReportsDetailView.style.display = 'block';
+    myReportDetailContent.innerHTML = '<div class="empty-state">Đang tải chi tiết...</div>';
+
+    try {
+      const res = await fetch(`/api/stock-reports/${encodeURIComponent(reportId)}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        myReportDetailContent.innerHTML = `<div class="empty-state">${escapeHtml(data.message || 'Không tải được chi tiết.')}</div>`;
+        return;
+      }
+
+      refreshUnreadReportsBadge();
+      const r = data.report;
+      const reviews = data.reviews || [];
+      const revisions = data.revisions || [];
+      const reconciliations = data.reconciliations || [];
+
+      myReportDetailContent.innerHTML = `
+        <div class="sr-confirm-box" style="margin-bottom:0.75rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+            <strong>${escapeHtml(r.reportCode)}</strong>
+            <span class="sr-status-pill sr-status-${escapeHtml(r.status)}">${escapeHtml(statusLabelText(r.status, r.reconciliationStatus))}</span>
+          </div>
+          <div style="font-size:0.82rem;line-height:1.5;">
+            <div><strong>Sản phẩm:</strong> ${escapeHtml(r.productName)} (${escapeHtml(r.productSku)} — ${escapeHtml(r.productColor)})</div>
+            <div><strong>Nội dung báo:</strong> ${renderPayloadReadable(r.reportType, r.payload)}</div>
+            <div><strong>Kiểm đếm lúc:</strong> ${escapeHtml(formatVietnamDateTime(r.countedAt))}</div>
+            ${r.scope ? `<div><strong>Phạm vi:</strong> ${escapeHtml(r.scope)}</div>` : ''}
+            ${r.note ? `<div><strong>Ghi chú:</strong> ${escapeHtml(r.note)}</div>` : ''}
+            ${r.lastReviewReason ? `<div style="margin-top:0.35rem;color:#fbbf24;"><strong>Phản hồi Admin (${escapeHtml(r.lastReviewerUsername || '')}):</strong> ${escapeHtml(r.lastReviewReason)}</div>` : ''}
+          </div>
+          ${r.status === 'needs_recheck' ? `
+            <button type="button" id="btnResubmitThisReport" class="btn-primary-block" style="margin-top:0.65rem;">
+              Bổ sung & gửi lại (lần ${r.currentRevision + 1})
+            </button>
+          ` : ''}
+        </div>
+        <div style="font-size:0.8rem;">
+          <strong>Kết quả đối soát MISA (${reconciliations.length}):</strong>
+          ${reconciliations.length === 0 ? '<div style="color:var(--text-secondary);">Chưa có kết quả đối soát.</div>' : reconciliations.map(rec => `
+            <div style="padding:0.35rem 0;border-bottom:1px solid var(--border-hairline);">
+              [<strong>${escapeHtml(rec.outcome)}</strong> • ${escapeHtml(rec.conclusionScope)}] (${escapeHtml(formatVietnamDateTime(rec.sourceReadFinishedAt))})
+              <br>${escapeHtml(rec.summaryMessage)}
+              ${rec.adminNote ? `<br>Ghi chú Admin: ${escapeHtml(rec.adminNote)}` : ''}
+            </div>
+          `).join('')}
+        </div>
+        <div style="font-size:0.8rem;margin-top:0.65rem;">
+          <strong>Lịch sử phản hồi (${reviews.length}):</strong>
+          ${reviews.length === 0 ? '<div style="color:var(--text-secondary);">Chưa có phản hồi.</div>' : reviews.map(rv => `
+            <div style="padding:0.35rem 0;border-bottom:1px solid var(--border-hairline);">
+              [${escapeHtml(formatVietnamDateTime(rv.reviewedAt))}] <strong>${escapeHtml(rv.reviewerUsername)}</strong> → ${escapeHtml(statusLabelText(rv.newStatus))} (Rev ${rv.revision})
+              ${rv.reason ? `<br>Lý do: ${escapeHtml(rv.reason)}` : ''}
+            </div>
+          `).join('')}
+        </div>
+        <div style="font-size:0.8rem;margin-top:0.65rem;">
+          <strong>Các phiên bản đã gửi (${revisions.length}):</strong>
+          ${revisions.map(rev => `
+            <div style="padding:0.35rem 0;border-bottom:1px solid var(--border-hairline);">
+              Rev ${rev.revision} (${escapeHtml(formatVietnamDateTime(rev.submittedAt))}): ${renderPayloadReadable(rev.reportType, rev.payload)}
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      const resubmitBtn = document.getElementById('btnResubmitThisReport');
+      if (resubmitBtn) {
+        resubmitBtn.addEventListener('click', () => {
+          window.openStockReportModal(r.productSku, r);
+        });
+      }
+    } catch (e) {
+      myReportDetailContent.innerHTML = '<div class="empty-state">Lỗi kết nối máy chủ.</div>';
+    }
+  }
 
   // Open Lightbox by SKU
   window.openLightboxBySku = function(sku) {
@@ -1321,6 +2670,12 @@ document.addEventListener('DOMContentLoaded', () => {
     lightboxDesc.textContent = product.description || 'Sản phẩm denim chính hãng Cobe Denim.';
     btnDownloadImg.href = product.imageUrl;
     btnDownloadImg.setAttribute('download', `${product.sku}-cobe-denim.jpg`);
+    if (btnRefreshImageModal) {
+      btnRefreshImageModal.style.display = isAdminMode ? 'inline-flex' : 'none';
+    }
+    if (btnReportStockModal) {
+      btnReportStockModal.style.display = isStaffLoggedInActive() ? 'inline-flex' : 'none';
+    }
 
     imageLightbox.style.display = 'flex';
     document.body.style.overflow = 'hidden';
@@ -1404,6 +2759,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const isImagesRunning = images && images.running;
 
         if (isImagesRunning) {
+          wasImagesRunning = true;
           syncProgressCard.style.display = 'block';
           syncProgressTitle.textContent = '🖼️ Đang quét & nạp ảnh thật lên Cloudinary...';
           syncProgressPercent.textContent = `${images.percent}%`;
@@ -1415,8 +2771,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
           syncImageExtraRow.style.display = 'grid';
           statImgProcessed.textContent = `${images.processed} / ${images.total}`;
-          statImgFilled.textContent = images.filled;
-          statImgSkipped.textContent = images.skipped;
+          if (statImgAlreadyReady) statImgAlreadyReady.textContent = images.alreadyReady ?? 0;
+          statImgFilled.textContent = images.filled ?? 0;
+          statImgSkipped.textContent = images.skipped ?? 0;
 
           if (btnStartFillImages) {
             btnStartFillImages.disabled = true;
@@ -1442,7 +2799,14 @@ document.addEventListener('DOMContentLoaded', () => {
             btnStartFillImages.textContent = '🚀 Bắt Đầu Quét & Nạp Ảnh Lên Cloudinary';
           }
 
-          if (images && images.finishedAt && images.total > 0 && mode === 'images') {
+          if (wasImagesRunning) {
+            wasImagesRunning = false;
+            // Refresh products & stats while keeping current page and filters
+            fetchProducts();
+            loadStats();
+          }
+
+          if (images && images.finishedAt && (images.total > 0 || images.alreadyReady > 0) && mode === 'images') {
             syncProgressCard.style.display = 'block';
             syncProgressTitle.textContent = '✓ Hoàn tất nạp ảnh thật!';
             syncProgressPercent.textContent = '100%';
@@ -1450,8 +2814,9 @@ document.addEventListener('DOMContentLoaded', () => {
             syncProgressDetail.textContent = images.message;
             syncImageExtraRow.style.display = 'grid';
             statImgProcessed.textContent = `${images.processed} / ${images.total}`;
-            statImgFilled.textContent = images.filled;
-            statImgSkipped.textContent = images.skipped;
+            if (statImgAlreadyReady) statImgAlreadyReady.textContent = images.alreadyReady ?? 0;
+            statImgFilled.textContent = images.filled ?? 0;
+            statImgSkipped.textContent = images.skipped ?? 0;
           } else if (sync && sync.finishedAt && sync.percent === 100 && mode === 'sync') {
             updateSyncProgressUI({
               title: '✓ Hoàn tất đồng bộ kho!',

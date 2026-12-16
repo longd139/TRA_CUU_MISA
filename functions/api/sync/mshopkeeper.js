@@ -1,6 +1,11 @@
+import { persistProducts, projectInventory } from '../../_inventory.js';
 import { jsonResponse, getProductsData, setCachedProducts } from '../../_utils.js';
 
 export async function onRequestPost(context) {
+  const stockReadStartedAt = new Date().toISOString();
+  if (!context.env.STAFF_DB || !context.env.INVENTORY_KV) {
+    return jsonResponse({success:false,code:'INVENTORY_STORAGE_NOT_CONFIGURED',message:'Thiếu D1 hoặc KV.'},503);
+  }
   try {
     const body = await context.request.json().catch(() => ({}));
     let token = String(body.token || '').trim();
@@ -112,7 +117,7 @@ export async function onRequestPost(context) {
 
         // Total stock of card is sum of variant stocks
         const sumStock = product.variants.reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
-        product.totalStock = sumStock > 0 ? sumStock : (cardStock !== null ? cardStock : (parentStock !== null ? parentStock : 0));
+        product.totalStock = sumStock;
       } else {
         product.totalStock = cardStock !== null ? cardStock : (parentStock !== null ? parentStock : 0);
       }
@@ -126,6 +131,7 @@ export async function onRequestPost(context) {
 
       product.status = product.totalStock > 0 ? 'in_stock' : 'out_of_stock';
       product.updatedAt = nowIso;
+      product.stockReadStartedAt = stockReadStartedAt;
 
       totalStockQty += product.totalStock;
       if (product.totalStock > 0) {
@@ -133,20 +139,10 @@ export async function onRequestPost(context) {
       }
     });
 
-    // 5. Store into Cloudflare KV if bound
-    if (context.env && context.env.INVENTORY_KV) {
-      try {
-        await context.env.INVENTORY_KV.put('products', JSON.stringify(updatedProducts));
-        await context.env.INVENTORY_KV.put('lastSyncTime', nowIso);
-        await context.env.INVENTORY_KV.put('totalProducts', String(updatedProducts.length));
-        await context.env.INVENTORY_KV.put('totalStock', String(totalStockQty));
-      } catch (kvErr) {
-        console.warn('Lỗi ghi Cloudflare KV:', kvErr);
-      }
-    }
-
-    // Update in-memory isolate cache
-    setCachedProducts(updatedProducts);
+    // Persist through the same CAS/version authority as shop and reconciliation writes.
+    await persistProducts(context, updatedProducts, currentProducts);
+    const published = await projectInventory(context,currentProducts);
+    setCachedProducts(published);
 
     return jsonResponse({
       success: true,

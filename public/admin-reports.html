@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="denim">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Duyệt Báo Cáo Tồn Thực Tế — Cobe Denim</title>
+  <link rel="icon" href="/favicon.ico?v=brand-1" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=brand-1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=brand-1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=brand-1">
+  <link rel="manifest" href="/site.webmanifest?v=pwa-1">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css?v=2.3.7">
+  <style>
+    .admin-page-wrap { max-width: 1180px; margin: 1.5rem auto; padding: 0 1rem 3rem; }
+    .admin-card { background: var(--bg-surface, #0f172a); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 1.1rem; margin-bottom: 1rem; }
+    .admin-filter-row { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.9rem; }
+    .admin-table-wrap { overflow-x: auto; }
+    .staff-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .staff-table th, .staff-table td { padding: 0.65rem 0.55rem; border-bottom: 1px solid var(--border-hairline); text-align: left; vertical-align: middle; }
+    .staff-table th { color: var(--text-secondary); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .btn-mini { padding: 0.32rem 0.6rem; border-radius: 6px; border: 1px solid var(--border-hairline); background: var(--bg-inset); color: var(--text-primary); font-size: 0.76rem; cursor: pointer; }
+    .pagination-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.85rem; font-size: 0.82rem; color: var(--text-secondary); }
+    .empty-state { text-align: center; padding: 1.75rem 1rem; color: var(--text-secondary); font-size: 0.88rem; }
+    .review-actions-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.65rem; }
+    .btn-review-accept { background: #10b981; color: #fff; border: none; padding: 0.5rem 0.85rem; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-review-recheck { background: #f59e0b; color: #111827; border: none; padding: 0.5rem 0.85rem; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-review-reject { background: #ef4444; color: #fff; border: none; padding: 0.5rem 0.85rem; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .notice-box { padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.8rem; margin-bottom: 0.65rem; border: 1px solid rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.12); color: #fcd34d; }
+    .report-view-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--border-hairline); }
+    .report-view-tabs button { flex-shrink: 0; padding: 10px 16px; min-height: 42px; border: 1px solid var(--border-hairline); border-radius: 8px; background: var(--bg-inset); color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+    .report-view-tabs button[aria-pressed="true"] { color: var(--accent-primary); border-color: var(--accent-primary); background: var(--bg-surface); font-weight: 600; }
+    .report-view-description { color: var(--text-secondary); font-size: 12px; line-height: 1.6; margin-bottom: 14px; }
+    #filterStatus[hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-monogram"><img src="/images/brand/cobe-denim-mark-v1.webp" alt="Cobe Denim" width="36" height="36" decoding="async"></div>
+        <div class="brand-info">
+          <div class="brand-title">COBE DENIM — BÁO CÁO TỒN THỰC TẾ</div>
+          <div class="brand-tagline">DUYỆT BÁO CÁO KIỂM ĐẾM • CHỜ KIỂM KÊ MISA</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a href="/" class="action-btn" style="text-decoration: none; color: inherit;">← Trang tra cứu</a>
+        <a href="/admin-staff.html" class="action-btn" style="text-decoration: none; color: inherit;">Quản lý nhân viên</a>
+        <button id="btnAdminLogout" class="action-btn" style="display: none;">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-page-wrap">
+    <div id="accessGuardCard" class="admin-card" style="display: none;">
+      <h2 id="guardTitle" style="margin-bottom: 0.5rem;">Đang kiểm tra quyền truy cập...</h2>
+      <p id="guardMessage" style="color: var(--text-secondary); margin-bottom: 0.9rem;">Vui lòng đợi trong giây lát.</p>
+      <a href="/" class="btn-primary-block" style="display: inline-block; width: auto; text-decoration: none; padding: 0.55rem 1rem;">Về trang tra cứu</a>
+    </div>
+
+    <div id="adminContent" style="display: none;">
+      <section class="admin-card">
+        <nav id="reportViews" class="report-view-tabs" aria-label="Nhóm báo cáo">
+          <button type="button" data-report-view="open" aria-pressed="true">Chờ duyệt &amp; xử lý</button>
+          <button type="button" data-report-view="completed" aria-pressed="false">Hoàn thành</button>
+          <button type="button" data-report-view="rejected" aria-pressed="false">Từ chối</button>
+        </nav>
+        <p id="reportViewDescription" class="report-view-description">Báo cáo chờ duyệt, cần kiểm tra lại hoặc chưa đối soát MISA khớp.</p>
+        <div class="admin-filter-row">
+          <input type="text" id="filterQuery" class="staff-text-input" style="max-width: 240px;" placeholder="Tìm mã BC, SKU, tên SP, nhân viên...">
+          <select id="filterStatus" class="sort-select" aria-label="Lọc trạng thái">
+            <option value="all">Tất cả trạng thái đang xử lý</option>
+            <option value="pending">Chờ duyệt</option>
+            <option value="needs_recheck">Cần kiểm tra lại</option>
+            <option value="awaiting_misa_check">Chờ kiểm kê trên MISA</option>
+          </select>
+          <select id="filterType" class="sort-select" aria-label="Lọc kiểu báo">
+            <option value="all">Tất cả kiểu báo</option>
+            <option value="available_sizes">Chỉ báo size còn</option>
+            <option value="size_quantities">Theo từng size</option>
+            <option value="total_quantity">Tổng số lượng</option>
+          </select>
+          <input type="date" id="filterFromDate" class="staff-text-input" style="max-width: 150px;" title="Từ ngày">
+          <input type="date" id="filterToDate" class="staff-text-input" style="max-width: 150px;" title="Đến ngày">
+          <button type="button" id="btnRefreshList" class="btn-mini">↻ Tải lại</button>
+        </div>
+
+        <div id="listFeedback" class="feedback-banner" style="display: none; margin-bottom: 0.75rem;"></div>
+
+        <div class="admin-table-wrap">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th>Ảnh SP</th>
+                <th>Nhân viên</th>
+                <th>Sản phẩm / Màu</th>
+                <th>Kiểu báo</th>
+                <th>Trạng thái</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody">
+              <tr><td colspan="6" class="empty-state">Đang tải danh sách...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-row">
+          <span id="paginationInfo">Hiển thị 0 báo cáo</span>
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" id="btnPrevPage" class="btn-mini" disabled>← Trước</button>
+            <button type="button" id="btnNextPage" class="btn-mini" disabled>Sau →</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Admin Report Detail & Review Modal -->
+  <div id="reviewModal" class="admin-overlay" style="display: none;">
+    <div class="admin-scrim" id="reviewModalBackdrop"></div>
+    <div class="admin-dialog" style="max-width: 760px;">
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <div>
+            <h2 class="dialog-heading" id="reviewModalTitle">Chi Tiết Báo Cáo</h2>
+            <div class="dialog-subheading" id="reviewModalSubtitle">Đối chiếu thông tin kiểm đếm thực tế</div>
+          </div>
+        </div>
+        <button class="dialog-close-btn" id="btnCloseReviewModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="dialog-body" id="reviewModalBody"></div>
+    </div>
+  </div>
+
+  <script src="/js/admin-reports.js?v=1.1.0"></script>
+</body>
+</html>

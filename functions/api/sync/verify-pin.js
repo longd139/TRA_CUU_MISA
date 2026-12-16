@@ -12,20 +12,35 @@ export async function onRequestPost(context) {
 
   try {
     const body = await context.request.json().catch(() => ({}));
-    const pin = body.pin;
-    const validPin = (context.env && context.env.ADMIN_PIN) || '1234';
+    const pin = String(body.pin || '').trim();
+    const validPin = String((context.env && context.env.ADMIN_PIN) || '1234').trim();
 
-    if (pin && String(pin).trim() === String(validPin).trim()) {
+    if (!pin || pin !== validPin) {
       return jsonResponse({
-        success: true,
-        message: 'Xác thực Quản trị thành công!'
-      });
+        success: false,
+        message: 'Mã PIN Admin không đúng.'
+      }, 401);
     }
 
+    const secret = String((context.env && context.env.ADMIN_SESSION_SECRET) || validPin);
+    const exp = Date.now() + 12 * 3600 * 1000;
+    const payload = `admin:${exp}`;
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+    const sigHex = Array.from(new Uint8Array(sigBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+
     return jsonResponse({
-      success: false,
-      message: 'Mã PIN Admin không đúng. Mặc định: 1234'
-    }, 401);
+      success: true,
+      message: 'Xác thực Quản trị thành công!',
+      edgeMode: true,
+      adminToken: `${payload}.${sigHex}`
+    });
   } catch (err) {
     return jsonResponse({
       success: false,

@@ -1,6 +1,52 @@
 import { jsonResponse, getProductsData, setCachedProducts, deduplicateProducts } from '../../_utils.js';
+import { persistProducts, projectInventory } from '../../_inventory.js';
+import { authenticateWorkerRequest } from '../../_worker_auth.js';
+
+function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function authorizeSyncWrite(context) {
+  const { request, env } = context;
+
+  // 1. Dedicated Worker Bearer / x-worker-token (verified against D1 reconciliation_workers)
+  const hasWorkerHeader = Boolean(request.headers.get('x-worker-token') || request.headers.get('authorization'));
+  if (hasWorkerHeader) {
+    const workerAuth = await authenticateWorkerRequest(context);
+    if (workerAuth.ok) {
+      return { ok: true, mode: 'worker', workerId: workerAuth.worker.id };
+    }
+    return { ok: false, response: workerAuth.response };
+  }
+
+  // 2. Optional shared sync secret (env.SYNC_SHARED_SECRET) for shop server forwarding
+  const configuredSecret = String((env && env.SYNC_SHARED_SECRET) || '').trim();
+  const providedSecret = String(request.headers.get('x-sync-secret') || '').trim();
+  if (configuredSecret && providedSecret && constantTimeEqual(providedSecret, configuredSecret)) {
+    return { ok: true, mode: 'shared_secret' };
+  }
+
+  return {
+    ok: false,
+    response: jsonResponse({
+      success: false,
+      code: 'SYNC_AUTH_REQUIRED',
+      message: 'Yêu cầu xác thực worker hoặc sync secret để cập nhật dữ liệu kho.'
+    }, 401)
+  };
+}
 
 export async function onRequestPost(context) {
+  const auth = await authorizeSyncWrite(context);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   try {
     const body = await context.request.json().catch(() => ({}));
     const updatedProducts = body.updatedProducts;
@@ -12,64 +58,23 @@ export async function onRequestPost(context) {
       }, 400);
     }
 
-    // Nếu đẩy danh sách lớn (toàn bộ danh mục > 500 sản phẩm), làm sạch và ghi đè hoàn toàn
-    if (updatedProducts.length >= 500) {
-      const cleanList = deduplicateProducts(updatedProducts);
-      const kv = context.env && (context.env.INVENTORY_KV || context.env.PRODUCTS_KV);
-      if (kv) {
-        await kv.put('products', JSON.stringify(cleanList));
-        await kv.put('last_sync_time', new Date().toISOString());
-      }
-      setCachedProducts(cleanList);
-
-      return jsonResponse({
-        success: true,
-        message: `Đã nạp sạch ${cleanList.length} sản phẩm (không trùng lặp) vào Cloudflare Edge KV!`,
-        totalProducts: cleanList.length,
-        updatedAt: new Date().toISOString()
-      });
+    if (!context.env.STAFF_DB || !(context.env.INVENTORY_KV || context.env.PRODUCTS_KV)) {
+      return jsonResponse({ success: false, code: 'INVENTORY_STORAGE_NOT_CONFIGURED',
+        message: 'Thiếu D1 hoặc KV để lưu dữ liệu kho bền vững.' }, 503);
     }
-
-    // Với cập nhật từng phần (targeted-products): Dùng Map theo SKU để chống trùng lặp tuyệt đối
+    // Job publications must go through /complete, where lease/revision is fenced.
+    if (body.jobId || body.leaseToken) {
+      return jsonResponse({ success: false, code: 'USE_JOB_COMPLETION', message: 'Gửi dữ liệu qua endpoint hoàn tất job.' }, 409);
+    }
     const currentProducts = await getProductsData(context);
-    const productMap = new Map();
-
-    // 1. Nạp sản phẩm hiện tại vào Map theo SKU
-    currentProducts.forEach(p => {
-      const skuKey = String(p.sku || p.id || '').toUpperCase().trim();
-      if (skuKey) productMap.set(skuKey, p);
-    });
-
-    // 2. Ghi đè hoặc thêm mới các sản phẩm được cập nhật
-    updatedProducts.forEach(p => {
-      const skuKey = String(p.sku || p.id || '').toUpperCase().trim();
-      if (skuKey) productMap.set(skuKey, p);
-    });
-
-    const merged = Array.from(productMap.values());
-
-    // 3. Ghi đè trực tiếp vào Cloudflare KV
-    const kv = context.env && (context.env.INVENTORY_KV || context.env.PRODUCTS_KV);
-    if (kv) {
-      await kv.put('products', JSON.stringify(merged));
-      await kv.put('last_sync_time', new Date().toISOString());
-    }
-
-    // 4. Cập nhật cache RAM trong Worker Isolate
+    const kind = body.updateKind === 'image' ? 'image' : 'catalog';
+    await persistProducts(context, deduplicateProducts(updatedProducts), currentProducts, kind);
+    const merged = await projectInventory(context, currentProducts);
     setCachedProducts(merged);
-
-    return jsonResponse({
-      success: true,
-      message: `Đã cập nhật tức thì ${updatedProducts.length} sản phẩm trên Cloudflare Edge KV!`,
-      updatedCount: updatedProducts.length,
-      totalProducts: merged.length,
-      updatedAt: new Date().toISOString()
-    });
-
+    return jsonResponse({ success: true, updatedCount: updatedProducts.length,
+      totalProducts: merged.length, updatedAt: new Date().toISOString() });
   } catch (err) {
-    return jsonResponse({
-      success: false,
-      message: `Lỗi cập nhật Edge KV: ${err.message}`
-    }, 500);
+    return jsonResponse({ success: false, code: 'INVENTORY_PUBLISH_FAILED',
+      message: 'Không thể lưu hoặc xuất bản dữ liệu kho. Vui lòng thử lại.' }, 503);
   }
 }

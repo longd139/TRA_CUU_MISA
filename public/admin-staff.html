@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="denim">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Quản Lý Nhân Viên — Cobe Denim</title>
+  <link rel="icon" href="/favicon.ico?v=brand-1" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=brand-1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=brand-1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=brand-1">
+  <link rel="manifest" href="/site.webmanifest?v=pwa-1">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css?v=2.3.7">
+  <style>
+    .admin-page-wrap { max-width: 1120px; margin: 1.5rem auto; padding: 0 1rem 3rem; }
+    .admin-card { background: var(--bg-surface, #0f172a); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 1.1rem; margin-bottom: 1rem; }
+    .admin-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .admin-grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; align-items: end; }
+    .admin-filter-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.9rem; }
+    .admin-table-wrap { overflow-x: auto; }
+    .staff-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .staff-table th, .staff-table td { padding: 0.65rem 0.6rem; border-bottom: 1px solid var(--border-hairline); text-align: left; vertical-align: middle; white-space: nowrap; }
+    .staff-table th { color: var(--text-secondary); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .badge-status { display: inline-block; padding: 0.18rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .badge-active { background: rgba(16, 185, 129, 0.15); color: #10b981; }
+    .badge-disabled { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .badge-temp-pw { background: rgba(245, 158, 11, 0.15); color: #fbbf24; margin-left: 0.3rem; }
+    .row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .btn-mini { padding: 0.3rem 0.55rem; border-radius: 6px; border: 1px solid var(--border-hairline); background: var(--bg-inset); color: var(--text-primary); font-size: 0.75rem; cursor: pointer; }
+    .btn-mini:hover { opacity: 0.9; }
+    .btn-mini.danger { color: #f87171; border-color: rgba(248, 113, 113, 0.35); }
+    .btn-mini.warn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .pagination-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.85rem; font-size: 0.82rem; color: var(--text-secondary); }
+    .empty-state { text-align: center; padding: 1.75rem 1rem; color: var(--text-secondary); font-size: 0.88rem; }
+    [hidden] { display: none !important; }
+    .staff-more { width: 36px; height: 36px; font-size: 22px; line-height: 1; }
+    .staff-action-menu { position: fixed; z-index: 120; width: 210px; padding: 6px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 12px 36px #0004; }
+    .staff-action-menu button { display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-primary); text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+    .staff-action-menu button:hover, .staff-action-menu button:focus-visible { background: var(--bg-inset); }
+    .staff-action-menu button:disabled { opacity: .45; cursor: default; }
+    .staff-action-menu .danger { color: var(--stock-rose, #f87171); }
+    .staff-action-menu .warn { color: var(--stock-amber, #fbbf24); }
+    .role-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 24px 80px #0006; }
+    .role-dialog::backdrop { background: #050a18aa; backdrop-filter: blur(4px); }
+    .role-dialog h2 { font-size: 20px; margin-bottom: 8px; }
+    .role-dialog p { color: var(--text-secondary); font-size: 13px; line-height: 1.7; margin-bottom: 18px; overflow-wrap: anywhere; }
+    .role-dialog select { width: 100%; min-height: 46px; font-size: 16px; margin-bottom: 12px; }
+    .role-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+    .role-dialog-actions button { min-height: 42px; padding: 10px 18px; }
+    .role-dialog-actions .btn-primary-block { width: auto; }
+    .staff-toast-region { position: fixed; top: 80px; right: max(16px, env(safe-area-inset-right)); z-index: 200; width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+    .staff-toast { display: flex; align-items: flex-start; gap: 10px; padding: 16px; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-strong); border-left: 4px solid var(--stock-green); border-radius: 10px; box-shadow: 0 10px 32px #0003; font-size: 13px; line-height: 1.6; pointer-events: auto; animation: staff-toast-in .3s ease-out; }
+    .staff-toast span { flex: 1; }
+    .staff-toast button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 20px; padding: 0 4px; }
+    .staff-toast.leaving { animation: staff-toast-out .2s ease-in forwards; }
+    @keyframes staff-toast-in { from { transform: translateX(calc(100% + 24px)); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes staff-toast-out { to { transform: translateX(calc(100% + 24px)); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .staff-toast, .staff-toast.leaving { animation: none; } }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-monogram"><img src="/images/brand/cobe-denim-mark-v1.webp" alt="Cobe Denim" width="36" height="36" decoding="async"></div>
+        <div class="brand-info">
+          <div class="brand-title">COBE DENIM — QUẢN LÝ NHÂN VIÊN</div>
+          <div class="brand-tagline">TÀI KHOẢN NỘI BỘ • PHÂN QUYỀN ADMIN</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a href="/" class="action-btn" style="text-decoration: none; color: inherit;">← Quay lại tra cứu</a>
+        <button id="btnAdminLogout" class="action-btn" style="display: none;">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-page-wrap">
+    <div id="accessGuardCard" class="admin-card" style="display: none;">
+      <h2 id="guardTitle" style="margin-bottom: 0.5rem;">Đang kiểm tra quyền truy cập...</h2>
+      <p id="guardMessage" style="color: var(--text-secondary); margin-bottom: 0.9rem;">Vui lòng đợi trong giây lát.</p>
+      <a href="/" class="btn-primary-block" style="display: inline-block; width: auto; text-decoration: none; padding: 0.55rem 1rem;">Về trang tra cứu</a>
+    </div>
+
+    <div id="adminContent" style="display: none;">
+      <div class="admin-top-bar">
+        <div>
+          <h1 style="font-size: 1.25rem; margin-bottom: 0.2rem;">Danh sách tài khoản nhân viên</h1>
+          <div id="adminIdentityText" style="font-size: 0.82rem; color: var(--text-secondary);"></div>
+        </div>
+      </div>
+
+      <!-- Create Staff Form -->
+      <section class="admin-card">
+        <h2 style="font-size: 1rem; margin-bottom: 0.75rem;">Tạo tài khoản nhân viên mới (role: staff)</h2>
+        <form id="createStaffForm" class="admin-grid-form">
+          <div>
+            <label for="newUsername" class="input-label">Tên đăng nhập (3-32 ký tự):</label>
+            <input type="text" id="newUsername" class="staff-text-input" placeholder="vd: nv_lan" required maxlength="32" autocomplete="off">
+          </div>
+          <div>
+            <label for="newDisplayName" class="input-label">Tên hiển thị:</label>
+            <input type="text" id="newDisplayName" class="staff-text-input" placeholder="vd: Nguyễn Thị Lan" required maxlength="64" autocomplete="off">
+          </div>
+          <div>
+            <label for="newTempPassword" class="input-label">Mật khẩu tạm (>= 6 ký tự):</label>
+            <input type="password" id="newTempPassword" class="staff-text-input" placeholder="Nhập mật khẩu tạm..." required minlength="6" maxlength="128" autocomplete="new-password">
+          </div>
+          <div>
+            <button type="submit" id="btnCreateStaff" class="btn-primary-block">+ Tạo tài khoản</button>
+          </div>
+        </form>
+        <div id="createFeedback" class="feedback-banner" style="display: none; margin-top: 0.75rem;"></div>
+      </section>
+
+      <!-- Staff List -->
+      <section class="admin-card">
+        <div class="admin-filter-row">
+          <input type="text" id="staffSearchInput" class="staff-text-input" style="max-width: 280px;" placeholder="Tìm theo tên hoặc tên đăng nhập...">
+          <select id="staffStatusFilter" class="sort-select" aria-label="Lọc trạng thái">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="active">Đang hoạt động (active)</option>
+            <option value="disabled">Đã khóa (disabled)</option>
+          </select>
+          <button type="button" id="btnRefreshStaffList" class="btn-mini">↻ Tải lại</button>
+        </div>
+
+        <div id="listFeedback" class="feedback-banner" style="display: none; margin-bottom: 0.75rem;"></div>
+
+        <div class="admin-table-wrap">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th>Tên đăng nhập</th>
+                <th>Tên hiển thị</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo (VN)</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="staffTableBody">
+              <tr><td colspan="6" class="empty-state">Đang tải danh sách...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-row">
+          <span id="staffPaginationInfo">Hiển thị 0 tài khoản</span>
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" id="btnPrevPage" class="btn-mini" disabled>← Trước</button>
+            <button type="button" id="btnNextPage" class="btn-mini" disabled>Sau →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Audit Log -->
+      <section class="admin-card">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+          <h2 style="font-size: 1rem;">Nhật ký thao tác gần đây (Audit Log)</h2>
+          <button type="button" id="btnRefreshAudit" class="btn-mini">↻ Làm mới</button>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th>Thời gian (VN)</th>
+                <th>Người thực hiện</th>
+                <th>Hành động</th>
+                <th>Tài khoản bị tác động</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody">
+              <tr><td colspan="4" class="empty-state">Đang tải nhật ký...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="staffActionMenu" class="staff-action-menu" role="menu" aria-label="Thao tác tài khoản" hidden></div>
+  <dialog id="roleDialog" class="role-dialog" aria-labelledby="roleDialogTitle" aria-describedby="roleDialogDescription">
+    <form id="roleForm">
+      <h2 id="roleDialogTitle">Đổi vai trò</h2>
+      <p id="roleDialogDescription">Chọn vai trò cho tài khoản.</p>
+      <label for="roleSelect" class="input-label">Vai trò</label>
+      <select id="roleSelect" class="sort-select" required>
+        <option value="staff">Nhân viên</option>
+        <option value="admin">Quản trị viên</option>
+      </select>
+      <p>Quản trị viên có quyền quản lý tài khoản và duyệt báo cáo. Sau khi đổi vai trò, tài khoản cần đăng nhập lại.</p>
+      <div id="roleFeedback" class="feedback-banner error" role="alert" hidden></div>
+      <div class="role-dialog-actions">
+        <button type="button" id="cancelRole" class="btn-mini">Hủy</button>
+        <button type="submit" id="confirmRole" class="btn-primary-block">Xác nhận</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="staffToastRegion" class="staff-toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+  <script src="/js/admin-staff.js?v=1.2.0"></script>
+</body>
+</html>

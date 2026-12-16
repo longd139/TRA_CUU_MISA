@@ -1,3 +1,5 @@
+const { mergeProduct } = require('./shared/inventory-merge.cjs');
+const { isPublicDataPath } = require('./shared/public-data-guard.cjs');
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
@@ -11,7 +13,16 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { PayOS } = require('@payos/node');
 const cloudinary = require('cloudinary').v2;
-const { startFillMissingImages, stopFillMissingImages, getFillProgress } = require('./scripts/fill_missing_images');
+const {
+  startFillMissingImages,
+  stopFillMissingImages,
+  getFillProgress,
+  isValidPictureId,
+  isPlaceholderUrl,
+  buildVersionedImageUrl,
+  refreshSingleProductImage
+} = require('./scripts/fill_missing_images');
+const { startReconciliationWorkerLoop } = require('./scripts/reconciliation_worker');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,6 +38,12 @@ app.use((req, res, next) => {
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+// Internal catalog snapshots must never be served by express.static.
+app.use((req, res, next) => {
+  if (!isPublicDataPath(req.path)) return next();
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(404).json({ success: false, message: 'Không tìm thấy tài nguyên.' });
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const DATA_FILE = path.join(__dirname, 'data', 'products.json');
@@ -248,7 +265,11 @@ function getProducts() {
 }
 
 // Helper: Save products
-function saveProducts(products) {
+function saveProducts(products, protectStock = false) {
+  if (protectStock) {
+    const latest = new Map(getProducts().map(p => [String(p.sku || p.id).toUpperCase(), p]));
+    products = products.map(p => mergeProduct(latest.get(String(p.sku || p.id).toUpperCase()), p));
+  }
   fs.writeFileSync(DATA_FILE, JSON.stringify(products, null, 2), 'utf-8');
   try {
     const publicDataFile = path.join(__dirname, 'public', 'data', 'products.json');
@@ -447,25 +468,31 @@ function initCloudinary() {
 }
 
 // ROUTE: Reverse Image Proxy (Giấu 100% nguồn gốc MISA)
-// URL: /api/images/:filename (VD: /api/images/13948112-0973-4d2d-b792-20a58bbb656f.jpg)
+// URL: /api/images/:filename (VD: /api/images/13948112-0973-4d2d-b792-20a58bbb656f.jpg?v=123456)
 app.get('/api/images/:filename', async (req, res) => {
   try {
     const filename = req.params.filename;
     const picId = filename.replace(/\.(jpg|jpeg|png|webp)$/i, '');
     const cleanPicId = picId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const rawVersion = typeof req.query.v === 'string' ? req.query.v.trim() : '';
+    const safeVersion = /^[a-zA-Z0-9_-]{1,32}$/.test(rawVersion) ? rawVersion : '';
+    const cacheHeader = safeVersion
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=300, must-revalidate';
 
     // Ưu tiên 1: Chuyển hướng sang Cloudinary CDN với auto WebP & tối ưu hóa tự động
     const cfg = initCloudinary();
     if (cfg && cfg.cloudName) {
-      const cloudUrl = `https://res.cloudinary.com/${cfg.cloudName}/image/upload/f_auto,q_auto/cobe-inventory/${cleanPicId}.jpg`;
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      const versionQuery = safeVersion ? `?v=${encodeURIComponent(safeVersion)}` : '';
+      const cloudUrl = `https://res.cloudinary.com/${cfg.cloudName}/image/upload/f_auto,q_auto/cobe-inventory/${cleanPicId}.jpg${versionQuery}`;
+      res.setHeader('Cache-Control', cacheHeader);
       return res.redirect(cloudUrl);
     }
 
     // Ưu tiên 2: Phục vụ từ thư mục cache cục bộ nếu có
     const localCachePath = path.join(__dirname, 'public', 'images', 'products', `${cleanPicId}.jpg`);
     if (fs.existsSync(localCachePath)) {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cache-Control', cacheHeader);
       return res.sendFile(localCachePath);
     }
 
@@ -477,7 +504,7 @@ app.get('/api/images/:filename', async (req, res) => {
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     res.setHeader('Content-Type', response.headers.get('content-type') || 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', safeVersion ? 'public, max-age=86400' : 'public, max-age=300, must-revalidate');
     return res.send(buffer);
   } catch (err) {
     res.status(500).send('Image load error');
@@ -1579,6 +1606,7 @@ function getMshopSyncProgress() {
 
 // Core helper: Perform sync from MShopKeeper API using verified InventoryItem and instocks endpoints
 async function performSyncFromMShopKeeper(token, branchId) {
+  const stockReadStartedAt = new Date().toISOString();
   const config = getConfig();
   const targetToken = token || config.cachedToken || process.env.MSHOPKEEPER_TOKEN;
   const targetBranchId = branchId || config.branchId || '68d5c6a7-2ad8-44c8-b36c-58e095dd6ceb';
@@ -1759,9 +1787,39 @@ async function performSyncFromMShopKeeper(token, branchId) {
       } catch (e) {}
     }
 
-    // Chỉ gọi ByParentID cho những mẫu thực sự mới / chưa có trong cache
-    const itemsNeedFetch = masterItems.filter(m => !childrenCache.has(m.InventoryItemID));
-    console.log(`[SYNC] -> Số mẫu mới cần truy vấn MShopKeeper: ${itemsNeedFetch.length}/${masterItems.length}.`);
+    // Đọc dữ liệu sản phẩm hiện tại để bảo toàn metadata ảnh & phát hiện mẫu thiếu PictureID
+    const existingProducts = getProducts();
+    const existingById = new Map();
+    const existingBySku = new Map();
+    const parentSkusNeedingImageRefresh = new Set();
+
+    for (const ep of existingProducts) {
+      if (ep.id) existingById.set(String(ep.id), ep);
+      if (ep.sku) existingBySku.set(String(ep.sku).toUpperCase().trim(), ep);
+      const needsPicRefresh =
+        !isValidPictureId(ep.pictureId) ||
+        isPlaceholderUrl(ep.imageUrl) ||
+        ep.imageStatus === 'missing' ||
+        ep.imageStatus === 'placeholder' ||
+        ep.imageStatus === 'error';
+      if (needsPicRefresh) {
+        const pSku = String(ep.parentSku || ep.sku || '').toUpperCase().trim();
+        if (pSku) parentSkusNeedingImageRefresh.add(pSku);
+      }
+    }
+
+    // Gọi ByParentID cho mẫu mới HOẶC mẫu đang thiếu PictureID / có ảnh lỗi trong cache cũ
+    const itemsNeedFetch = masterItems.filter(m => {
+      if (!childrenCache.has(m.InventoryItemID)) return true;
+      const mSku = String(m.SKUCode || '').toUpperCase().trim();
+      if (mSku && parentSkusNeedingImageRefresh.has(mSku)) return true;
+      const cachedChildren = childrenCache.get(m.InventoryItemID);
+      if (Array.isArray(cachedChildren) && cachedChildren.some(c => !isValidPictureId(c.PictureID))) {
+        return true;
+      }
+      return false;
+    });
+    console.log(`[SYNC] -> Số mẫu cần truy vấn/làm mới MShopKeeper: ${itemsNeedFetch.length}/${masterItems.length}.`);
 
     const BATCH_SIZE_VARIANTS = 8; // Giảm từ 25 xuống 8 để bảo vệ kết nối MISA
     for (let i = 0; i < itemsNeedFetch.length; i += BATCH_SIZE_VARIANTS) {
@@ -1923,9 +1981,30 @@ async function performSyncFromMShopKeeper(token, branchId) {
 
           // Total stock is sum of all size variants for this color
           const cardTotalStock = variants.reduce((acc, v) => acc + (Number(v.stock) || 0), 0);
+          const cardId = `cobe-${master.InventoryItemID}-${Buffer.from(colorName).toString('hex').slice(0, 8)}`;
+          const prevProd = existingById.get(cardId) || existingBySku.get(colorCardSku.toUpperCase().trim());
+
+          let finalPicId = picId;
+          let finalImgUrl = imgUrl;
+          let imageStatus = finalPicId ? 'unverified' : 'missing';
+          let imageUpdatedAt = prevProd ? (prevProd.imageUpdatedAt || null) : null;
+          let sourcePictureId = null;
+          let imageVersion = null;
+
+          if (prevProd && prevProd.imageStatus === 'ready' && isValidPictureId(prevProd.pictureId)) {
+            if (!finalPicId || finalPicId === prevProd.pictureId || finalPicId === prevProd.sourcePictureId) {
+              finalPicId = prevProd.pictureId;
+              finalImgUrl = prevProd.imageUrl && !isPlaceholderUrl(prevProd.imageUrl)
+                ? prevProd.imageUrl
+                : buildVersionedImageUrl(finalPicId, prevProd.imageVersion);
+              imageStatus = 'ready';
+              sourcePictureId = prevProd.sourcePictureId || finalPicId;
+              imageVersion = prevProd.imageVersion || null;
+            }
+          }
 
           expandedProducts.push({
-            id: `cobe-${master.InventoryItemID}-${Buffer.from(colorName).toString('hex').slice(0, 8)}`,
+            id: cardId,
             sku: colorCardSku,
             parentSku: baseSku,
             name: displayName,
@@ -1934,8 +2013,12 @@ async function performSyncFromMShopKeeper(token, branchId) {
             fullCategory,
             color: colorName,
             retailPrice,
-            pictureId: picId,
-            imageUrl: imgUrl,
+            pictureId: finalPicId,
+            imageUrl: finalImgUrl,
+            imageStatus,
+            imageUpdatedAt,
+            sourcePictureId,
+            imageVersion,
             description: `Sản phẩm ${displayName} chính hãng ${brand}.`,
             updatedAt: new Date().toISOString(),
             variants,
@@ -1965,8 +2048,30 @@ async function performSyncFromMShopKeeper(token, branchId) {
           unitPrice: retailPrice
         }));
 
+        const cardId = `cobe-${master.InventoryItemID}`;
+        const prevProd = existingById.get(cardId) || existingBySku.get(baseSku.toUpperCase().trim());
+
+        let finalPicId = picId;
+        let finalImgUrl = imgUrl;
+        let imageStatus = finalPicId ? 'unverified' : 'missing';
+        let imageUpdatedAt = prevProd ? (prevProd.imageUpdatedAt || null) : null;
+        let sourcePictureId = null;
+        let imageVersion = null;
+
+        if (prevProd && prevProd.imageStatus === 'ready' && isValidPictureId(prevProd.pictureId)) {
+          if (!finalPicId || finalPicId === prevProd.pictureId || finalPicId === prevProd.sourcePictureId) {
+            finalPicId = prevProd.pictureId;
+            finalImgUrl = prevProd.imageUrl && !isPlaceholderUrl(prevProd.imageUrl)
+              ? prevProd.imageUrl
+              : buildVersionedImageUrl(finalPicId, prevProd.imageVersion);
+            imageStatus = 'ready';
+            sourcePictureId = prevProd.sourcePictureId || finalPicId;
+            imageVersion = prevProd.imageVersion || null;
+          }
+        }
+
         expandedProducts.push({
-          id: `cobe-${master.InventoryItemID}`,
+          id: cardId,
           sku: baseSku,
           parentSku: baseSku,
           name: master.InventoryItemName,
@@ -1975,8 +2080,12 @@ async function performSyncFromMShopKeeper(token, branchId) {
           fullCategory,
           color: master.Color || 'Tiêu chuẩn',
           retailPrice,
-          pictureId: picId,
-          imageUrl: imgUrl,
+          pictureId: finalPicId,
+          imageUrl: finalImgUrl,
+          imageStatus,
+          imageUpdatedAt,
+          sourcePictureId,
+          imageVersion,
           description: `Sản phẩm ${master.InventoryItemName} chính hãng ${brand}.`,
           updatedAt: new Date().toISOString(),
           variants,
@@ -1986,7 +2095,8 @@ async function performSyncFromMShopKeeper(token, branchId) {
       }
     }
 
-    saveProducts(expandedProducts);
+    expandedProducts.forEach(p => { p.stockReadStartedAt = stockReadStartedAt; });
+    saveProducts(expandedProducts, true);
     config.lastSyncTime = new Date().toISOString();
     config.syncStatus = 'SUCCESS';
     config.totalProducts = expandedProducts.length;
@@ -1997,6 +2107,21 @@ async function performSyncFromMShopKeeper(token, branchId) {
 
     // Tự động đẩy dữ liệu đồng bộ lên Cloudflare nếu có cloudflareUrl
     forwardSyncToCloudflare(targetToken, targetBranchId).catch(() => {});
+
+    // Tự động đưa các sản phẩm thiếu ảnh / chưa xác minh vào hàng đợi bổ sung ảnh nền (không chặn phản hồi đồng bộ)
+    startFillMissingImages({
+      reason: 'post-sync',
+      token: targetToken,
+      branchId: targetBranchId,
+      onProductsUpdated: (changedProducts) => {
+        if (Array.isArray(changedProducts) && changedProducts.length > 0) {
+          const latestCfg = getConfig();
+          latestCfg.lastSyncTime = new Date().toISOString();
+          saveConfig(latestCfg);
+          forwardTargetedSyncToCloudflare(changedProducts, 'image').catch(() => {});
+        }
+      }
+    }).catch(err => console.warn('[IMAGE-FILL] Lỗi khởi chạy bổ sung ảnh nền sau sync:', err.message));
 
     mshopSyncProgress.running = false;
     mshopSyncProgress.percent = 100;
@@ -2024,6 +2149,15 @@ async function performSyncFromMShopKeeper(token, branchId) {
   }
 }
 
+function buildCloudflareSyncHeaders(config) {
+  const headers = { 'Content-Type': 'application/json' };
+  const workerToken = String(process.env.RECONCILIATION_WORKER_TOKEN || config.workerToken || '').trim();
+  const syncSecret = String(process.env.SYNC_SHARED_SECRET || config.syncSharedSecret || '').trim();
+  if (workerToken) headers['x-worker-token'] = workerToken;
+  if (syncSecret) headers['x-sync-secret'] = syncSecret;
+  return headers;
+}
+
 // Helper: Tự động đẩy kết quả đồng bộ lên Cloudflare Pages & KV nếu có cấu hình cloudflareUrl
 async function forwardSyncToCloudflare(token, branchId) {
   const config = getConfig();
@@ -2035,7 +2169,7 @@ async function forwardSyncToCloudflare(token, branchId) {
     console.log(`[SYNC-CLOUDFLARE] Đang đẩy ${products.length} sản phẩm đầy đủ biến thể lên Cloudflare (${cfUrl})...`);
     const cfRes = await fetch(`${cfUrl}/api/sync/targeted-products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildCloudflareSyncHeaders(config),
       body: JSON.stringify({
         updatedProducts: products
       })
@@ -2055,7 +2189,7 @@ async function forwardSyncToCloudflare(token, branchId) {
 }
 
 // Helper: Đẩy dữ liệu cập nhật tức thì lên Cloudflare Pages & KV
-async function forwardTargetedSyncToCloudflare(updatedProducts) {
+async function forwardTargetedSyncToCloudflare(updatedProducts, updateKind = 'catalog') {
   if (!Array.isArray(updatedProducts) || updatedProducts.length === 0) return null;
   const config = getConfig();
   const cfUrl = (config.cloudflareUrl || process.env.CLOUDFLARE_URL || '').trim().replace(/\/+$/, '');
@@ -2064,8 +2198,8 @@ async function forwardTargetedSyncToCloudflare(updatedProducts) {
   try {
     const cfRes = await fetch(`${cfUrl}/api/sync/targeted-products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updatedProducts }),
+      headers: buildCloudflareSyncHeaders(config),
+      body: JSON.stringify({ updatedProducts, updateKind }),
       signal: AbortSignal.timeout(5000)
     });
     const cfJson = await cfRes.json().catch(() => ({}));
@@ -2320,7 +2454,8 @@ async function syncTargetedProducts({ action = 'targeted_sync', items = [], refI
   }
 
   if (updatedCards.length > 0) {
-    saveProducts(products);
+    updatedCards.forEach(p => { p.stockReadStartedAt = new Date(tStart).toISOString(); });
+    saveProducts(products, true);
     config.lastSyncTime = nowIso;
     saveConfig(config);
 
@@ -2380,13 +2515,229 @@ app.get('/api/sync/progress', (req, res) => {
   });
 });
 
+// Helper: URL dịch vụ xác thực nhân viên tập trung (Cloudflare D1)
+function getStaffAuthServiceUrl() {
+  const config = getConfig();
+  const raw =
+    process.env.STAFF_AUTH_SERVICE_URL ||
+    config.authServiceUrl ||
+    config.cloudflareUrl ||
+    '';
+  return String(raw).trim().replace(/\/+$/, '');
+}
+
+// Proxy các route /api/staff-auth/* và /api/admin/staff/* sang Cloudflare Auth Service
+async function forwardStaffAuthRequest(req, res) {
+  const authUrl = getStaffAuthServiceUrl();
+  if (!authUrl) {
+    return res.status(503).json({
+      success: false,
+      code: 'AUTH_SERVICE_NOT_CONFIGURED',
+      message: 'Chưa cấu hình URL dịch vụ xác thực Cloudflare (STAFF_AUTH_SERVICE_URL hoặc authServiceUrl).'
+    });
+  }
+
+  // Chặn cross-origin từ browser lạ trước khi chuyển tiếp
+  const reqOrigin = req.headers['origin'];
+  if (reqOrigin) {
+    try {
+      const originHost = new URL(reqOrigin).host;
+      if (req.headers['host'] && originHost !== req.headers['host']) {
+        return res.status(403).json({
+          success: false,
+          code: 'CSRF_ORIGIN_MISMATCH',
+          message: 'Yêu cầu bị từ chối do nguồn gửi không hợp lệ.'
+        });
+      }
+    } catch (e) {
+      return res.status(403).json({ success: false, message: 'Origin không hợp lệ.' });
+    }
+  }
+
+  try {
+    const targetUrl = `${authUrl}${req.originalUrl}`;
+    const targetOrigin = new URL(authUrl).origin;
+    const headers = {
+      'accept': 'application/json',
+      'origin': targetOrigin
+    };
+    if (req.headers['cookie']) headers['cookie'] = req.headers['cookie'];
+    if (req.headers['x-csrf-token']) headers['x-csrf-token'] = req.headers['x-csrf-token'];
+    if (req.headers['x-idempotency-key']) headers['x-idempotency-key'] = req.headers['x-idempotency-key'];
+    if (req.headers['user-agent']) headers['user-agent'] = req.headers['user-agent'];
+    if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
+
+    const hasBody = !['GET', 'HEAD'].includes(req.method.toUpperCase());
+    const upstreamRes = await fetch(targetUrl, {
+      method: req.method,
+      headers,
+      body: hasBody ? JSON.stringify(req.body || {}) : undefined,
+      signal: AbortSignal.timeout(12000)
+    });
+
+    // Chuyển tiếp Set-Cookie (bỏ Secure nếu Local đang chạy HTTP thuần)
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const setCookies = typeof upstreamRes.headers.getSetCookie === 'function'
+      ? upstreamRes.headers.getSetCookie()
+      : (upstreamRes.headers.get('set-cookie') ? [upstreamRes.headers.get('set-cookie')] : []);
+
+    if (setCookies.length > 0) {
+      const adaptedCookies = setCookies.map(c => (isHttps ? c : c.replace(/;\s*Secure/gi, '')));
+      res.setHeader('Set-Cookie', adaptedCookies);
+    }
+
+    const text = await upstreamRes.text();
+    res.status(upstreamRes.status);
+    res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'application/json; charset=utf-8');
+    return res.send(text);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      message: `Không thể kết nối dịch vụ xác thực Cloudflare: ${err.message}`
+    });
+  }
+}
+
+app.use([
+  '/api/staff-auth',
+  '/api/admin/staff',
+  '/api/stock-reports',
+  '/api/admin/stock-reports',
+  '/api/admin/reconciliation-jobs'
+], forwardStaffAuthRequest);
+
+// Middleware: Xác thực quyền Admin (Hỗ trợ phiên Admin D1 mới HOẶC JWT từ /api/sync/verify-pin / x-admin-pin)
+async function requireAdminAuth(req, res, next) {
+  const adminToken = req.headers['x-admin-token'] || (
+    req.headers['authorization'] && req.headers['authorization'].startsWith('Bearer ')
+      ? req.headers['authorization'].substring(7).trim()
+      : ''
+  );
+
+  if (adminToken) {
+    try {
+      const decoded = jwt.verify(adminToken, getJwtSecret());
+      if (decoded && decoded.role === 'admin') {
+        req.adminSession = decoded;
+        return next();
+      }
+    } catch (e) {}
+  }
+
+  const headerPin = req.headers['x-admin-pin'];
+  if (headerPin) {
+    const config = getConfig();
+    const validPin = String(config.adminPin || '1234').trim();
+    const provided = String(headerPin).trim();
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(validPin, 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return next();
+    }
+  }
+
+  // Kiểm tra phiên Admin tập trung qua cookie cobe_staff_session + x-csrf-token
+  const rawCookie = req.headers['cookie'] || '';
+  if (rawCookie.includes('cobe_staff_session=')) {
+    const authUrl = getStaffAuthServiceUrl();
+    if (authUrl) {
+      try {
+        const meRes = await fetch(`${authUrl}/api/staff-auth/me`, {
+          method: 'GET',
+          headers: { 'cookie': rawCookie },
+          signal: AbortSignal.timeout(8000)
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json().catch(() => ({}));
+          const csrfHeader = String(req.headers['x-csrf-token'] || '').trim();
+          if (!csrfHeader || !meData.csrfToken || csrfHeader !== meData.csrfToken) {
+            return res.status(403).json({
+              success: false,
+              code: 'CSRF_TOKEN_INVALID',
+              message: 'Thiếu hoặc sai mã bảo vệ CSRF.'
+            });
+          }
+          if (!meData.user || meData.user.role !== 'admin') {
+            return res.status(403).json({
+              success: false,
+              code: 'FORBIDDEN',
+              message: 'Chỉ Admin mới có quyền cập nhật ảnh.'
+            });
+          }
+          if (meData.user.mustChangePassword) {
+            return res.status(403).json({
+              success: false,
+              code: 'MUST_CHANGE_PASSWORD',
+              message: 'Bạn phải đổi mật khẩu tạm trước khi thực hiện thao tác này.'
+            });
+          }
+          req.staffUser = meData.user;
+          return next();
+        }
+      } catch (e) {}
+    }
+  }
+
+  return res.status(401).json({
+    success: false,
+    code: 'ADMIN_AUTH_REQUIRED',
+    message: 'Yêu cầu xác thực Admin trước khi thực hiện thao tác cập nhật ảnh.'
+  });
+}
+
 // API: Trigger Background Image Fill to Cloudinary
 app.post('/api/sync/fill-images', adminRateLimiter, async (req, res) => {
   try {
-    const result = await startFillMissingImages();
+    const cfg = getConfig();
+    const result = await startFillMissingImages({
+      reason: 'manual',
+      token: cfg.cachedToken || process.env.MSHOPKEEPER_TOKEN,
+      branchId: cfg.branchId,
+      onProductsUpdated: (changedProducts) => {
+        if (Array.isArray(changedProducts) && changedProducts.length > 0) {
+          const latestCfg = getConfig();
+          latestCfg.lastSyncTime = new Date().toISOString();
+          saveConfig(latestCfg);
+          forwardTargetedSyncToCloudflare(changedProducts, 'image').catch(() => {});
+        }
+      }
+    });
     res.json(result);
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// API: Active Single Product Image Refresh (Admin Authenticated Only)
+app.post('/api/sync/refresh-product-image', adminRateLimiter, requireAdminAuth, async (req, res) => {
+  try {
+    const { sku, productId } = req.body || {};
+    if (!sku && !productId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thiếu mã sản phẩm (sku hoặc productId) cần cập nhật ảnh.'
+      });
+    }
+
+    const cfg = getConfig();
+    const token = cfg.cachedToken || process.env.MSHOPKEEPER_TOKEN;
+    const result = await refreshSingleProductImage(
+      { sku, productId, token, branchId: cfg.branchId },
+      {
+        onProductsUpdated: (changedProducts) => {
+          if (Array.isArray(changedProducts) && changedProducts.length > 0) {
+            const latestCfg = getConfig();
+            latestCfg.lastSyncTime = new Date().toISOString();
+            saveConfig(latestCfg);
+            forwardTargetedSyncToCloudflare(changedProducts, 'image').catch(() => {});
+          }
+        }
+      }
+    );
+
+    return res.status(result.statusCode || (result.success ? 200 : 400)).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: `Lỗi cập nhật ảnh: ${err.message}` });
   }
 });
 
@@ -2430,12 +2781,16 @@ app.post('/api/sync/mshopkeeper', adminRateLimiter, async (req, res) => {
 
 // API: Verify Admin PIN (Bảo vệ chống bruteforce dò mã PIN)
 app.post('/api/sync/verify-pin', adminRateLimiter, (req, res) => {
-  const { pin } = req.body;
+  const { pin } = req.body || {};
   const config = getConfig();
-  const validPin = config.adminPin || '1234';
+  const validPin = String(config.adminPin || '1234').trim();
+  const provided = String(pin || '').trim();
 
-  if (String(pin).trim() === String(validPin).trim()) {
-    return res.json({ success: true, message: 'Xác thực Admin thành công!' });
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(validPin, 'utf8');
+  if (a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b)) {
+    const adminToken = jwt.sign({ role: 'admin' }, getJwtSecret(), { expiresIn: '12h' });
+    return res.json({ success: true, message: 'Xác thực Admin thành công!', adminToken });
   }
   return res.status(401).json({ success: false, message: 'Mã PIN Admin không đúng.' });
 });
@@ -2583,4 +2938,6 @@ app.listen(PORT, () => {
   ensurePackedExtension();
   // Start background auto sync timer
   startAutoSyncScheduler();
+  // Start reconciliation worker polling if configured
+  startReconciliationWorkerLoop();
 });

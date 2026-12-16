@@ -1,0 +1,7 @@
+/service-worker.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/site.webmanifest
+  Cache-Control: no-cache
+/offline.html
+  Cache-Control: no-cache

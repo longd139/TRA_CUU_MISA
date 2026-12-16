@@ -5,3 +5,11 @@ compatibility_date = "2024-01-01"
 [[kv_namespaces]]
 binding = "INVENTORY_KV"
 id = "c784621ef6354989a715d7012a3c5577"
+
+# Cloudflare D1 Database for Staff Accounts, Sessions & Audit Logs
+# Production database. Apply migrations before deploying updated Functions.
+[[d1_databases]]
+binding = "STAFF_DB"
+database_name = "cobe-staff-db"
+database_id = "fe449b21-08e8-478c-8ee1-e825f5ef8845"
+migrations_dir = "migrations"

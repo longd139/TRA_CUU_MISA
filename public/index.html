@@ -4,6 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Cobe Denim — Tra Cứu Tồn Kho CTV & Đại Lý</title>
+  <link rel="icon" href="/favicon.ico?v=brand-1" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=brand-1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=brand-1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=brand-1">
+  <link rel="manifest" href="/site.webmanifest?v=pwa-1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cobe Denim">
   <meta name="description" content="Cổng tra cứu tồn kho tức thì theo mã, size, màu sắc cho CTV Cobe Denim kết nối MShopKeeper">
   
   <!-- Fonts: Be Vietnam Pro, Inter & JetBrains Mono (Full Vietnamese Support) -->
@@ -11,7 +20,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="/css/style.css?v=2.3.0">
+  <link rel="stylesheet" href="/css/style.css?v=2.4.2">
+  <link rel="stylesheet" href="/css/mobile-app.css?v=3">
 </head>
 <body>
 
@@ -19,7 +29,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-group">
-        <div class="brand-monogram">CD</div>
+        <div class="brand-monogram"><img src="/images/brand/cobe-denim-mark-v1.webp" alt="Cobe Denim" width="36" height="36" decoding="async"></div>
         <div class="brand-info">
           <div class="brand-title">COBE DENIM</div>
           <div class="brand-tagline">CTV STOCK DIRECTORY • TRA CỨU TỨC THÌ</div>
@@ -39,7 +49,7 @@
         </button>
 
         <!-- Cổng API Đối Tác (100k/30 ngày) -->
-        <a href="/developer" class="action-btn" title="Cổng kết nối API Đối Tác (100k/30 ngày)" style="text-decoration: none; color: inherit;">
+        <a id="btnPartnerApi" href="/developer" class="action-btn" title="Cổng kết nối API Đối Tác (100k/30 ngày)" style="display: none; text-decoration: none; color: inherit;">
           <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
             <polyline points="16 18 22 12 16 6"></polyline>
             <polyline points="8 6 2 12 8 18"></polyline>
@@ -48,7 +58,7 @@
         </a>
 
         <!-- Tiện ích Extension CTV POS -->
-        <button id="btnOpenExtModal" class="action-btn ext-btn" title="Tải Extension Tính Giá CTV POS (Chrome / Edge / Cốc Cốc)">
+        <button id="btnOpenExtModal" class="action-btn ext-btn" title="Tải Extension Tính Giá CTV POS (Chrome / Edge / Cốc Cốc)" style="display: none;">
           <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -58,12 +68,59 @@
         </button>
 
         <!-- MShopKeeper Sync Trigger -->
-        <button id="btnOpenSync" class="action-btn sync-btn" title="Quản lý đồng bộ MShopKeeper">
+        <button id="btnOpenSync" class="action-btn sync-btn" title="Quản lý đồng bộ MShopKeeper" style="display: none;">
           <svg class="svg-icon icon-spin-hover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
             <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
           </svg>
           <span class="btn-label">Đồng bộ</span>
         </button>
+
+        <!-- Staff Auth: Login Button (Guest) / Account Menu (Logged In) -->
+        <button id="btnStaffLogin" class="action-btn staff-login-btn" title="Đăng nhập tài khoản nhân viên">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+            <polyline points="10 17 15 12 10 7"/>
+            <line x1="15" y1="12" x2="3" y2="12"/>
+          </svg>
+          <span class="btn-label">Đăng nhập nhân viên</span>
+        </button>
+
+        <div id="staffAccountWrap" class="staff-account-wrap" style="display: none;">
+          <button id="btnStaffMenuToggle" class="action-btn staff-account-btn" type="button" aria-expanded="false">
+            <span class="staff-avatar-dot"></span>
+            <span id="staffDisplayNameLabel" class="btn-label">Nhân viên</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div id="staffAccountDropdown" class="staff-account-dropdown" style="display: none;">
+            <div class="staff-menu-header">
+              <strong id="staffMenuFullName">Nhân viên</strong>
+              <span id="staffMenuRoleBadge" class="staff-role-badge">STAFF</span>
+            </div>
+            <a href="/admin-staff.html" id="menuAdminStaffLink" class="staff-menu-item" style="display: none;">
+              <svg class="staff-menu-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Quản lý nhân viên</span>
+            </a>
+            <a href="/admin-reports.html" id="menuAdminReportsLink" class="staff-menu-item" style="display: none;">
+              <svg class="staff-menu-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+              <span>Báo cáo tồn thực tế</span>
+            </a>
+            <button type="button" id="menuMyReportsBtn" class="staff-menu-item">
+              <svg class="staff-menu-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>Báo cáo của tôi</span>
+              <span id="staffUnreadBadge" class="staff-unread-badge" style="display: none;">0</span>
+            </button>
+            <button type="button" id="menuChangePasswordBtn" class="staff-menu-item">
+              <svg class="staff-menu-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Đổi mật khẩu</span>
+            </button>
+            <button type="button" id="menuLogoutBtn" class="staff-menu-item staff-menu-logout">
+              <svg class="staff-menu-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Đăng xuất</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -84,6 +141,13 @@
   </aside>
 
   <!-- Main View Area -->
+  <aside id="mobileConnectionNotice" class="mobile-connection-notice mobile-only" role="status" hidden>
+    Đang mất mạng. Cần kết nối lại để xem tồn mới và gửi báo cáo.
+  </aside>
+  <aside id="mobileUpdateNotice" class="mobile-update-notice mobile-only" role="status" hidden>
+    <span>Có phiên bản ứng dụng mới. Hãy gửi xong báo cáo trước khi tải lại.</span>
+    <button type="button" id="mobileApplyUpdate">Tải lại</button>
+  </aside>
   <main class="page-body">
     
     <!-- Hero Search & Filter Hub -->
@@ -124,6 +188,11 @@
         </div>
       </div>
 
+      <button type="button" id="mobileFiltersToggle" class="mobile-filter-toggle mobile-only" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+        <span id="mobileFiltersLabel">Bộ lọc & sắp xếp</span>
+        <span aria-hidden="true">⌄</span>
+      </button>
       <!-- Filter Controls: Status Tabs & Sort -->
       <div class="control-strip">
         <div class="segmented-control" id="statusTabs">
@@ -197,6 +266,10 @@
       </div>
     </section>
 
+    <div id="mobileOfflineCard" class="mobile-account-card mobile-only" role="status" hidden>
+      <h2>Chưa có kết nối</h2>
+      <p>Tồn kho tạm ẩn để tránh dùng số liệu cũ. Kết nối lại để tải tồn mới nhất.</p>
+    </div>
     <!-- Products Gallery Grid -->
     <section class="products-grid" id="productsContainer">
       <!-- Skeletons will be populated initially by JS -->
@@ -222,6 +295,71 @@
     </nav>
 
   </main>
+
+  <!-- Site Footer -->
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div class="footer-brand-row">
+        <div class="footer-brand-mark" aria-hidden="true">
+          <img src="https://github.com/longd139.png?size=96" alt="CODELATBUG" class="footer-brand-avatar" loading="lazy">
+        </div>
+        <div class="footer-brand-text">
+          <span class="footer-brand-name">CODELATBUG</span>
+        </div>
+      </div>
+
+      <div class="footer-main-grid">
+        <div class="footer-lead-col">
+          <div class="footer-col-kicker">CODELATBUG</div>
+          <p class="footer-lead-desc">
+            Hệ thống tra cứu tồn kho trực tuyến Cobe Denim — cập nhật tức thì theo từng size, màu sắc và đồng bộ dữ liệu cửa hàng.
+          </p>
+          <div class="footer-social-row">
+            <a id="footerGithubLink" href="https://github.com/longd139" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="GitHub" title="GitHub">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
+                <path d="M9 18c-4.51 2-5-2-7-2"/>
+              </svg>
+            </a>
+            <a id="footerFacebookLink" href="https://www.facebook.com/Long.d139/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="Facebook" title="Facebook">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-links-grid">
+          <div class="footer-link-col">
+            <h3 class="footer-col-title">Tra cứu</h3>
+            <a href="#searchInput" class="footer-link">Tìm theo mã SP</a>
+            <a href="#statusTabs" class="footer-link">Sản phẩm còn hàng</a>
+            <a href="#sizeInput" class="footer-link">Lọc theo size</a>
+          </div>
+          <div class="footer-link-col">
+            <h3 class="footer-col-title">Danh mục</h3>
+            <a href="#brandTabs" class="footer-link">Thương hiệu</a>
+            <a href="#categoryChips" class="footer-link">Nhóm hàng</a>
+            <a href="#productsContainer" class="footer-link">Kho trực tuyến</a>
+          </div>
+          <div class="footer-link-col">
+            <h3 class="footer-col-title">Hệ thống</h3>
+            <a href="#btnStaffLogin" class="footer-link" onclick="document.getElementById('btnStaffLogin')?.click(); return false;">Đăng nhập nhân viên</a>
+            <a href="#top" class="footer-link" onclick="window.scrollTo({top:0,behavior:'smooth'}); return false;">Lên đầu trang</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-divider"></div>
+
+      <div class="footer-bottom-row">
+        <span>© 2026 CODELATBUG. All rights reserved.</span>
+        <a href="mailto:longdk139@gmail.com" class="footer-link footer-contact-text">longdk139@gmail.com</a>
+      </div>
+    </div>
+
+    <div class="footer-watermark" aria-hidden="true">CODELATBUG</div>
+  </footer>
 
   <!-- Image Lightbox Modal -->
   <div id="imageLightbox" class="lightbox-overlay" style="display: none;">
@@ -256,6 +394,17 @@
               <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
             </svg>
             Sao chép mã SP
+          </button>
+          <button id="btnRefreshImageModal" class="btn-action-ghost btn-refresh-image-admin" style="display: none;">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6"/>
+              <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"/>
+            </svg>
+            <span>Cập nhật ảnh mới</span>
+          </button>
+          <button id="btnReportStockModal" class="btn-action-ghost btn-report-stock" style="display: none;">
+            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/></svg>
+            <span>Báo tồn thực tế</span>
           </button>
         </div>
       </div>
@@ -337,6 +486,21 @@
           </div>
         </div>
 
+        <!-- Admin PIN Unlock Bar (For per-product image refresh) -->
+        <div id="adminUnlockBar" class="admin-unlock-bar">
+          <div id="adminLockedState" class="admin-unlock-row">
+            <span class="admin-unlock-label">🔐 Quyền Admin (hiện nút Cập nhật ảnh mới):</span>
+            <div class="admin-unlock-controls">
+              <input type="password" id="adminPinInput" class="admin-pin-input" placeholder="Nhập mã PIN..." autocomplete="off">
+              <button type="button" id="btnUnlockAdmin" class="btn-admin-unlock">Mở khóa</button>
+            </div>
+          </div>
+          <div id="adminUnlockedState" class="admin-unlock-row" style="display: none;">
+            <span class="admin-unlocked-badge">✓ Đã bật chế độ Quản trị (có thể bấm "Cập nhật ảnh mới" trên từng sản phẩm)</span>
+            <button type="button" id="btnLockAdmin" class="btn-admin-lock">Khóa lại</button>
+          </div>
+        </div>
+
         <!-- Universal Live Progress Tracker -->
         <div id="syncProgressCard" class="sync-progress-card" style="display: none;">
           <div class="progress-header">
@@ -376,11 +540,15 @@
               <strong id="statImgProcessed">0 / 0</strong>
             </div>
             <div class="extra-stat-item">
-              <span class="stat-lbl">Nạp ảnh thật:</span>
+              <span class="stat-lbl">Đã có:</span>
+              <strong id="statImgAlreadyReady" style="color: #60a5fa;">0</strong>
+            </div>
+            <div class="extra-stat-item">
+              <span class="stat-lbl">Bổ sung mới:</span>
               <strong id="statImgFilled" style="color: #10b981;">0</strong>
             </div>
             <div class="extra-stat-item">
-              <span class="stat-lbl">Bỏ qua:</span>
+              <span class="stat-lbl">Chưa có / Lỗi:</span>
               <strong id="statImgSkipped" style="color: #94a3b8;">0</strong>
             </div>
             <button id="btnCancelFillImages" class="btn-cancel-mini" title="Dừng quét ảnh">⏹️ Dừng</button>
@@ -461,19 +629,19 @@
           <div class="extension-pro-card">
             <div class="extension-card-header">
               <div class="extension-badge">🧩 Extension Chrome / Edge POS</div>
-              <span class="extension-version">v1.1.0 • toolCalcCTV</span>
+              <span class="extension-version">Bản mới nhất • toolCalcCTV</span>
             </div>
             <div class="extension-body-text">
               Tự động nhận diện mã & sửa giá CTV trên màn hình POS (Sapo), tự động bắt token MShopKeeper và hỗ trợ nhập / xuất bảng giá Excel.
             </div>
             <div class="extension-action-row">
-              <a href="/downloads/toolCalcCTV.zip" download="toolCalcCTV.zip" class="btn-ext-download" title="Tải file toolCalcCTV.zip">
+              <a href="https://github.com/longd139/extension_Misa_CTV/releases/latest/download/toolCalcCTV.zip" class="btn-ext-download" title="Tải bản mới nhất từ GitHub Releases">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon-sm">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-                <span>Tải Tiện Ích (.ZIP — 355 KB)</span>
+                <span>Tải Tiện Ích (.ZIP — bản mới nhất)</span>
               </a>
               <button type="button" class="btn-ext-guide" id="btnOpenExtGuideFromSync">
                 📖 Hướng dẫn cài 3 bước
@@ -562,7 +730,7 @@
           <div>
             <h2 class="dialog-heading">Tiện Ích Tra Cứu & Tính Giá CTV POS</h2>
             <div class="dialog-subheading">
-              <span class="sub-dot" style="background: #10b981;"></span> Dành cho Chrome, Cốc Cốc, Edge • Phiên bản 1.1.0
+              <span class="sub-dot" style="background: #10b981;"></span> Dành cho Chrome, Cốc Cốc, Edge • Bản phát hành mới nhất trên GitHub
             </div>
           </div>
         </div>
@@ -577,13 +745,13 @@
             <h3 class="ext-hero-title">toolCalcCTV — Tiện Ích Độc Quyền CTV</h3>
             <p class="ext-hero-desc">Tự động nhận diện mã & áp giá CTV trên màn hình POS (Sapo), tự bắt token MShopKeeper ngầm và hỗ trợ import/export bảng giá Excel.</p>
           </div>
-          <a href="/downloads/toolCalcCTV.zip" download="toolCalcCTV.zip" id="btnDownloadZipMain" class="btn-primary-block btn-download-hero-action">
+          <a href="https://github.com/longd139/extension_Misa_CTV/releases/latest/download/toolCalcCTV.zip" id="btnDownloadZipMain" class="btn-primary-block btn-download-hero-action" title="Tải bản mới nhất từ GitHub Releases">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-action-icon">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            <span>Tải Ngay Extension (.ZIP — 355 KB)</span>
+            <span>Tải Ngay Extension (.ZIP — bản mới nhất)</span>
           </a>
         </div>
 
@@ -664,6 +832,294 @@
     <span id="toastText">Đã sao chép!</span>
   </div>
 
-  <script src="/js/app.js?v=2.5.0"></script>
+  <!-- Staff Login Modal -->
+  <div id="staffLoginModal" class="admin-overlay" style="display: none;">
+    <div class="admin-scrim" id="staffLoginBackdrop"></div>
+    <div class="admin-dialog staff-auth-dialog staff-login-bezel" role="dialog" aria-modal="true" aria-labelledby="staffLoginHeading">
+      <div class="staff-login-card">
+        <button class="staff-login-close" id="btnCloseStaffLogin" type="button" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+
+        <div class="staff-login-hero">
+          <div class="staff-login-halo" aria-hidden="true">
+            <div class="staff-login-emblem">
+              <img src="/images/brand/cobe-denim-mark-v1.webp" alt="" width="64" height="64" decoding="async">
+            </div>
+          </div>
+          <h2 id="staffLoginHeading" class="staff-login-title">Đăng Nhập Nhân Viên</h2>
+          <p class="staff-login-subtitle">Dành cho nhân viên và quản trị viên Cobe Denim</p>
+        </div>
+
+        <form id="staffLoginForm" class="staff-login-form">
+          <div class="staff-field-group">
+            <label for="staffLoginUsername" class="sr-only">Tên đăng nhập</label>
+            <div class="staff-input-shell">
+              <svg class="staff-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input type="text" id="staffLoginUsername" class="staff-login-input" placeholder="Tên đăng nhập" autocomplete="username" required maxlength="32">
+            </div>
+          </div>
+
+          <div class="staff-field-group">
+            <label for="staffLoginPassword" class="sr-only">Mật khẩu</label>
+            <div class="staff-input-shell">
+              <svg class="staff-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <input type="password" id="staffLoginPassword" class="staff-login-input" placeholder="Mật khẩu" autocomplete="current-password" required maxlength="128">
+              <button type="button" id="btnToggleLoginPassword" class="staff-pw-toggle" aria-label="Hiện mật khẩu" title="Hiện / ẩn mật khẩu">
+                <svg id="iconEyeOpen" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg id="iconEyeClosed" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="staffLoginFeedback" class="feedback-banner" style="display: none;"></div>
+
+          <button type="submit" id="btnSubmitStaffLogin" class="staff-login-submit">Đăng nhập</button>
+        </form>
+      </div>
+      <div class="staff-login-footer">
+        Tài khoản nội bộ do Quản trị viên Cobe Denim cấp
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Change Password Modal -->
+  <div id="staffChangePasswordModal" class="admin-overlay" style="display: none;">
+    <div class="admin-scrim" id="staffChangePwBackdrop"></div>
+    <div class="admin-dialog staff-auth-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <div>
+            <h2 class="dialog-heading" id="staffChangePwTitle">Đổi Mật Khẩu</h2>
+            <div class="dialog-subheading" id="staffChangePwSubtitle">Cập nhật mật khẩu tài khoản của bạn</div>
+          </div>
+        </div>
+        <button class="dialog-close-btn" id="btnCloseStaffChangePw" aria-label="Đóng">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div id="staffForcePwNotice" class="feedback-banner error" style="display: none; margin-bottom: 0.75rem;">
+          Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu mới để tiếp tục sử dụng tài khoản.
+        </div>
+        <form id="staffChangePasswordForm" class="staff-auth-form">
+          <div class="input-block">
+            <label for="staffCurrentPassword" class="input-label">Mật khẩu hiện tại:</label>
+            <input type="password" id="staffCurrentPassword" class="staff-text-input" autocomplete="current-password" required maxlength="128">
+          </div>
+          <div class="input-block">
+            <label for="staffNewPassword" class="input-label">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+            <input type="password" id="staffNewPassword" class="staff-text-input" autocomplete="new-password" required minlength="6" maxlength="128">
+          </div>
+          <div class="input-block">
+            <label for="staffConfirmPassword" class="input-label">Xác nhận mật khẩu mới:</label>
+            <input type="password" id="staffConfirmPassword" class="staff-text-input" autocomplete="new-password" required minlength="6" maxlength="128">
+          </div>
+          <div id="staffChangePwFeedback" class="feedback-banner" style="display: none;"></div>
+          <button type="submit" id="btnSubmitChangePw" class="btn-primary-block">Xác nhận đổi mật khẩu</button>
+          <div id="staffForcePwActions" class="staff-force-actions" style="display: none;">
+            <button type="button" id="btnForcePwLogout" class="btn-secondary-inline">Đăng xuất</button>
+            <button type="button" id="btnForcePwBackPublic" class="btn-secondary-inline">Quay về tra cứu công khai</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Physical Stock Report Modal (Staff & Admin) -->
+  <div id="stockReportModal" class="admin-overlay" style="display: none;">
+    <div class="admin-scrim" id="stockReportBackdrop"></div>
+    <div class="admin-dialog stock-report-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <div>
+            <h2 class="dialog-heading" id="stockReportModalTitle">Báo Tồn Thực Tế</h2>
+            <div class="dialog-subheading" id="stockReportModalSubtitle">Ghi nhận số liệu kiểm đếm thực tế tại cửa hàng</div>
+          </div>
+        </div>
+        <button class="dialog-close-btn" id="btnCloseStockReport" aria-label="Đóng">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="sr-product-banner">
+          <img id="srProductImg" src="" alt="Sản phẩm" class="sr-product-thumb">
+          <div class="sr-product-meta">
+            <div class="sr-product-sku" id="srProductSku"></div>
+            <div class="sr-product-name" id="srProductName"></div>
+            <div class="sr-product-ref" id="srProductRef"></div>
+          </div>
+        </div>
+
+        <!-- Step 1: Input Form -->
+        <form id="stockReportForm" class="staff-auth-form">
+          <div class="sr-type-tabs" id="srTypeTabs">
+            <button type="button" class="sr-type-btn active" data-type="available_sizes">1. Chỉ báo size còn</button>
+            <button type="button" class="sr-type-btn" data-type="size_quantities">2. Theo từng size</button>
+            <button type="button" class="sr-type-btn" data-type="total_quantity">3. Tổng số lượng</button>
+          </div>
+
+          <!-- Type A: Available Sizes -->
+          <div id="srPaneAvailableSizes" class="sr-type-pane">
+            <p class="sr-hint">Chọn các size thực tế đang còn hàng. Các size không chọn <strong>không bị hiểu là hết hàng</strong>.</p>
+            <div id="srAvailableSizesList" class="sr-checkbox-grid"></div>
+          </div>
+
+          <!-- Type B: Size Quantities -->
+          <div id="srPaneSizeQuantities" class="sr-type-pane" style="display: none;">
+            <p class="sr-hint">Nhập số lượng thực đếm cho từng size cần báo. <strong>Để trống</strong> = chưa báo; nhập <strong>0</strong> = xác nhận đã kiểm và hết hàng.</p>
+            <div id="srSizeQuantitiesList" class="sr-qty-list"></div>
+          </div>
+
+          <!-- Type C: Total Quantity -->
+          <div id="srPaneTotalQuantity" class="sr-type-pane" style="display: none;">
+            <p class="sr-hint">Nhập tổng số lượng thực đếm của <strong>riêng sản phẩm/màu này</strong> (chưa phân bổ theo size, không phải tổng cả mã cha nhiều màu).</p>
+            <div class="input-block">
+              <label for="srTotalQtyInput" class="input-label">Tổng số lượng thực tế (của sản phẩm/màu này):</label>
+              <input type="number" id="srTotalQtyInput" class="staff-text-input" min="0" max="100000" step="1" placeholder="Nhập số nguyên >= 0...">
+            </div>
+          </div>
+
+          <div class="sr-common-grid">
+            <div class="input-block">
+              <label for="srCountedAt" class="input-label">Thời điểm kiểm đếm:</label>
+              <input type="datetime-local" id="srCountedAt" class="staff-text-input" required>
+            </div>
+            <div class="input-block">
+              <label for="srScope" class="input-label">Phạm vi kiểm đếm (tùy chọn):</label>
+              <select id="srScope" class="staff-text-input">
+                <option value="">— Chọn hoặc bỏ trống —</option>
+                <option value="Quầy trưng bày">Quầy trưng bày</option>
+                <option value="Kho sau">Kho sau</option>
+                <option value="Toàn bộ vị trí">Toàn bộ vị trí</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-block">
+            <label for="srNote" class="input-label">Ghi chú (tùy chọn, tối đa 500 ký tự):</label>
+            <textarea id="srNote" class="input-textarea" rows="2" maxlength="500" placeholder="Ví dụ: Hàng mới về chưa kịp nhập kho..."></textarea>
+          </div>
+
+          <div id="srFormFeedback" class="feedback-banner" style="display: none;"></div>
+          <button type="submit" id="btnSrReviewStep" class="btn-primary-block">Xem lại & Xác nhận gửi</button>
+        </form>
+
+        <!-- Step 2: Confirmation Preview -->
+        <div id="srConfirmStep" style="display: none;">
+          <div class="sr-confirm-box">
+            <h3 style="font-size: 0.92rem; margin-bottom: 0.5rem;">Xác nhận nội dung báo tồn</h3>
+            <div id="srConfirmSummary" class="sr-confirm-summary"></div>
+          </div>
+          <div id="srConfirmFeedback" class="feedback-banner" style="display: none; margin-top: 0.6rem;"></div>
+          <div class="staff-force-actions" style="margin-top: 0.75rem;">
+            <button type="button" id="btnSrBackEdit" class="btn-secondary-inline">← Quay lại sửa</button>
+            <button type="button" id="btnSrFinalSubmit" class="btn-primary-block" style="flex: 2;">Gửi báo cáo ngay</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Reports Modal (Staff) -->
+  <div id="myReportsModal" class="admin-overlay" style="display: none;">
+    <div class="admin-scrim" id="myReportsBackdrop"></div>
+    <div class="admin-dialog stock-report-dialog">
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <div>
+            <h2 class="dialog-heading">Báo Cáo Tồn Thực Tế Của Tôi</h2>
+            <div class="dialog-subheading">Theo dõi trạng thái duyệt & phản hồi từ quản trị viên</div>
+          </div>
+        </div>
+        <button class="dialog-close-btn" id="btnCloseMyReports" aria-label="Đóng">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div id="myReportsListView">
+          <div class="admin-filter-row" style="margin-bottom: 0.65rem;">
+            <select id="myReportsStatusFilter" class="sort-select" aria-label="Lọc trạng thái báo cáo">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ duyệt</option>
+              <option value="needs_recheck">Cần kiểm tra lại</option>
+              <option value="awaiting_misa_check">Chờ kiểm kê trên MISA</option>
+              <option value="rejected">Đã từ chối</option>
+            </select>
+            <button type="button" id="btnRefreshMyReports" class="btn-secondary-inline" style="flex: 0 0 auto;">↻ Tải lại</button>
+          </div>
+          <div id="myReportsListBody" class="sr-my-list"></div>
+          <div class="pagination-row" style="margin-top: 0.65rem;">
+            <span id="myReportsPageInfo">Trang 1/1</span>
+            <div style="display: flex; gap: 0.4rem;">
+              <button type="button" id="btnMyReportsPrev" class="btn-secondary-inline">← Trước</button>
+              <button type="button" id="btnMyReportsNext" class="btn-secondary-inline">Sau →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="myReportsDetailView" style="display: none;">
+          <button type="button" id="btnBackMyReportsList" class="btn-secondary-inline" style="margin-bottom: 0.65rem;">← Quay lại danh sách</button>
+          <div id="myReportDetailContent"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="mobileAccountView" class="mobile-account-view mobile-only" aria-labelledby="mobileAccountHeading" hidden>
+    <div class="mobile-account-heading">
+      <img src="/images/brand/cobe-denim-mark-v1.webp" width="56" height="56" alt="">
+      <div><p class="mobile-eyebrow">Cobe Denim</p><h1 id="mobileAccountHeading">Tài khoản & ứng dụng</h1></div>
+    </div>
+    <div class="mobile-account-card">
+      <h2 id="mobileAccountName">Tra cứu tự do</h2>
+      <p id="mobileAccountDescription">Khách và CTV tra cứu không cần đăng nhập. Tài khoản nhân viên dùng để gửi và theo dõi báo tồn.</p>
+      <button type="button" id="mobileLoginButton" class="mobile-primary-button">Đăng nhập nhân viên</button>
+      <div id="mobileStaffTools" hidden>
+        <button type="button" data-staff-action="reports" class="mobile-menu-row">Báo cáo của tôi <span id="mobileAccountUnread"></span></button>
+        <button type="button" data-staff-action="password" class="mobile-menu-row">Đổi mật khẩu <span aria-hidden="true">→</span></button>
+        <a href="/admin-reports.html" class="mobile-menu-row" data-mobile-admin hidden>Duyệt báo cáo tồn <span aria-hidden="true">→</span></a>
+        <a href="/admin-staff.html" class="mobile-menu-row" data-mobile-admin hidden>Quản lý nhân viên <span aria-hidden="true">→</span></a>
+        <button type="button" data-staff-action="sync" class="mobile-menu-row" data-mobile-admin hidden>Quản lý đồng bộ <span aria-hidden="true">→</span></button>
+        <button type="button" data-staff-action="logout" class="mobile-menu-row mobile-logout">Đăng xuất</button>
+      </div>
+    </div>
+    <div class="mobile-account-card">
+      <p class="mobile-eyebrow">Luôn trong tầm tay</p>
+      <h2>Thêm Cobe Denim vào điện thoại</h2>
+      <p id="mobileInstallDescription">Mở từ màn hình chính, giao diện gọn như ứng dụng. Tồn kho và báo cáo luôn cần kết nối mạng.</p>
+      <button type="button" id="mobileInstallButton" class="mobile-primary-button">Cài ứng dụng / hướng dẫn</button>
+      <p id="mobileInstallHelp" class="mobile-install-help" role="status" hidden></p>
+    </div>
+    <div class="mobile-account-card mobile-tools-card">
+      <a href="/developer" class="mobile-menu-row">API đối tác <span aria-hidden="true">→</span></a>
+      <button type="button" id="mobileExtensionButton" class="mobile-menu-row">Tiện ích CTV cho máy tính <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+  <nav id="mobileAppNav" class="mobile-app-nav mobile-only" aria-label="Điều hướng ứng dụng" hidden>
+    <button type="button" data-mobile-view="lookup" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <span>Tra cứu</span>
+    </button>
+    <button type="button" data-mobile-view="reports">
+      <span class="mobile-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9zM9 11h6M9 15h4"/></svg><span id="mobileReportsUnread" class="mobile-unread" hidden></span></span>
+      <span id="mobileReportsLabel">Nhân viên</span>
+    </button>
+    <button type="button" data-mobile-view="account">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+      <span>Tài khoản</span>
+    </button>
+  </nav>
+  <script src="/js/app.js?v=2.9.2"></script>
+  <script src="/js/mobile-app.js?v=2"></script>
 </body>
 </html>

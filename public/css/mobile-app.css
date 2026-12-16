@@ -1,0 +1,99 @@
+/* Mobile application shell. Desktop retains the existing site layout. */
+.mobile-only, .mobile-account-view { display: none; }
+.mobile-only[hidden], .mobile-account-view [hidden] { display: none !important; }
+@media (max-width: 768px) {
+  body.mobile-app-mode { --mobile-nav-height: 72px; padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); }
+  .mobile-app-mode .mobile-only:not([hidden]) { display: block; }
+  .mobile-app-mode .app-header { height: calc(60px + env(safe-area-inset-top)); z-index: 80; }
+  .mobile-app-mode .header-inner { padding-top: env(safe-area-inset-top); gap: 12px; }
+  .mobile-app-mode .brand-group { min-width: 0; }
+  .mobile-app-mode .brand-title { font-size: 15px; letter-spacing: .6px; }
+  .mobile-app-mode .brand-monogram { width: 36px; height: 36px; }
+  .mobile-app-mode .header-actions > a,
+  .mobile-app-mode #btnOpenExtModal, .mobile-app-mode #btnOpenSync,
+  .mobile-app-mode #btnStaffLogin, .mobile-app-mode #staffAccountWrap { display: none !important; }
+  .mobile-app-mode .pulse-bar { font-size: 11px; }
+  .mobile-app-mode .pulse-inner { gap: 6px; padding-inline: 16px; }
+  .mobile-app-mode .page-body { padding: 16px 12px 24px; }
+  .mobile-app-mode .search-hub { margin-bottom: 16px; }
+  .mobile-app-mode .search-input { font-size: 16px; }
+  .mobile-app-mode .search-size-input { font-size: 16px; }
+  .mobile-app-mode .search-input::placeholder { font-size: 13px; }
+  .mobile-app-mode .mobile-filter-toggle { display: flex !important; width: 100%; min-height: 44px; gap: 8px; align-items: center; border: 0; background: transparent; color: var(--text-secondary); font-size: 13px; cursor: pointer; margin-top: 6px; }
+  .mobile-filter-toggle svg { width: 18px; height: 18px; }
+  .mobile-filter-toggle span:last-child { margin-left: auto; }
+  .mobile-app-mode:not(.mobile-filters-open) .control-strip,
+  .mobile-app-mode:not(.mobile-filters-open) .brand-strip,
+  .mobile-app-mode:not(.mobile-filters-open) .category-strip { display: none; }
+  .mobile-app-mode .results-meta { margin-top: 4px; }
+  .mobile-app-mode .quick-tip { display: none; }
+  .mobile-app-mode .size-pill { min-height: 38px; }
+  .mobile-app-mode .btn-card-tool { min-height: 44px; }
+  .mobile-app-mode .page-btn { min-width: 42px; min-height: 42px; }
+  .mobile-app-mode .mobile-app-nav:not([hidden]) { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; inset: auto 0 0; z-index: 90; min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); padding: 5px max(12px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: var(--bg-surface); border-top: 1px solid var(--border-strong); }
+  .mobile-app-nav button { display: flex; flex-direction: column; gap: 5px; align-items: center; justify-content: center; min-height: 60px; color: var(--text-secondary); background: transparent; border: 0; border-radius: 12px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .mobile-app-nav button[aria-current="page"] { color: var(--stock-green); background: var(--stock-green-bg); }
+  .mobile-app-nav button:active { transform: scale(.97); }
+  .mobile-app-nav svg { width: 23px; height: 23px; }
+  .mobile-nav-icon { position: relative; display: flex; }
+  .mobile-unread { position: absolute; top: -6px; right: -13px; border: 2px solid var(--bg-surface); background: var(--stock-rose); color: white; min-width: 18px; padding: 1px 4px; border-radius: 12px; font-size: 10px; }
+  .mobile-app-mode .mobile-account-view:not([hidden]) { display: block; position: fixed; inset: calc(60px + env(safe-area-inset-top)) 0 calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; z-index: 70; padding: 24px 16px; background: var(--bg-canvas); }
+  .mobile-account-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 24px; }
+  .mobile-account-heading img { border-radius: 14px; background: #f8fafc; }
+  .mobile-account-heading h1 { font-size: 19px; line-height: 1.35; letter-spacing: -.4px; }
+  .mobile-eyebrow { color: var(--text-secondary); font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; margin-bottom: 5px; }
+  .mobile-account-card { border: 1px solid var(--border-hairline); background: var(--bg-surface); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .mobile-account-card h2 { font-size: 16px; line-height: 1.4; margin-bottom: 8px; overflow-wrap: anywhere; }
+  .mobile-account-card p:not(.mobile-eyebrow) { font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+  .mobile-primary-button { margin-top: 16px; min-height: 46px; width: 100%; border: 0; border-radius: 10px; background: var(--accent-primary); color: white; font-weight: 600; font-size: 14px; padding: 10px 14px; cursor: pointer; }
+  .mobile-primary-button:disabled { opacity: .5; cursor: default; }
+  .mobile-menu-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid var(--border-hairline); color: var(--text-primary); text-align: left; font-size: 14px; text-decoration: none; cursor: pointer; }
+  .mobile-menu-row:last-child { border-bottom: 0; }
+  .mobile-menu-row span { color: var(--text-secondary); }
+  .mobile-logout { color: var(--stock-rose); }
+  .mobile-install-help { margin-top: 14px; border-top: 1px solid var(--border-hairline); padding-top: 12px; }
+  .mobile-app-mode .mobile-connection-notice, .mobile-app-mode .mobile-update-notice { padding: 10px 16px; font-size: 12px; background: var(--stock-amber-bg); color: var(--stock-amber); border-bottom: 1px solid var(--stock-amber-border); }
+  .mobile-app-mode .mobile-update-notice:not([hidden]) { display: flex; gap: 12px; align-items: center; }
+  .mobile-update-notice button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 8px; padding: 8px; white-space: nowrap; min-height: 40px; cursor: pointer; }
+  .mobile-app-mode[data-mobile-view="account"] .page-body,
+  .mobile-app-mode[data-mobile-view="reports"] .page-body,
+  .mobile-app-mode[data-mobile-view="account"] .pulse-bar,
+  .mobile-app-mode[data-mobile-view="reports"] .pulse-bar { display: none; }
+  .mobile-app-mode #myReportsModal { inset: calc(60px + env(safe-area-inset-top)) 0 calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); padding: 0; z-index: 70; }
+  .mobile-app-mode #myReportsModal > .admin-scrim { display: none; }
+  .mobile-app-mode #myReportsModal > .admin-dialog { width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; margin: 0; box-shadow: none; border: 0; background: var(--bg-canvas); }
+  .mobile-app-mode #myReportsModal .dialog-body { padding: 16px; overflow-y: auto; }
+  .mobile-app-mode #myReportsModal .dialog-header { background: var(--bg-canvas); }
+  .mobile-app-mode #myReportsModal .dialog-heading { color: var(--text-primary); }
+  .mobile-app-mode #myReportsModal .dialog-header { flex-shrink: 0; border-color: var(--border-hairline); }
+  .mobile-app-mode #stockReportModal { align-items: stretch; padding: 0; }
+  .mobile-app-mode #stockReportModal > .admin-dialog { max-height: 100dvh; height: 100dvh; width: 100%; max-width: none; margin: 0; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-app-mode #stockReportModal .dialog-body { overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+  .mobile-app-mode #stockReportModal .dialog-header { flex-shrink: 0; }
+  .mobile-app-mode .sr-type-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mobile-app-mode .sr-type-btn { min-height: 56px; font-size: 12px; white-space: normal; line-height: 1.4; }
+  .mobile-app-mode .staff-login-input, .mobile-app-mode .staff-text-input,
+  .mobile-app-mode #stockReportForm input, .mobile-app-mode #stockReportForm textarea,
+  .mobile-app-mode #stockReportForm select { font-size: 16px; }
+  .mobile-app-mode .toast-pill { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .mobile-app-mode #btnScrollTop { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .mobile-app-mode.mobile-keyboard-open #mobileAppNav { display: none; }
+  .mobile-app-mode :is(button,a,input,select,textarea):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-app-nav button { transition: none; transform: none !important; }
+}
+@media (max-width: 768px) {
+  .mobile-app-mode .mobile-connection-notice:not([hidden]) { position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 85; background: var(--bg-surface); }
+  .mobile-app-mode .mobile-update-notice:not([hidden]) { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 12px; right: 12px; z-index: 95; background: var(--bg-surface); border: 1px solid var(--stock-amber-border); border-radius: 12px; box-shadow: var(--shadow-md); }
+  .mobile-app-mode.mobile-is-offline .mobile-account-view,
+  .mobile-app-mode.mobile-is-offline #myReportsModal { top: calc(110px + env(safe-area-inset-top)); }
+  .mobile-app-mode #stockReportModal > .admin-dialog,
+  .mobile-app-mode #myReportsModal > .admin-dialog { display: flex; flex-direction: column; overflow: hidden; }
+  .mobile-app-mode #stockReportModal .dialog-body,
+  .mobile-app-mode #myReportsModal .dialog-body { flex: 1; min-height: 0; }
+}
+@media (max-width: 768px) {
+  .mobile-app-mode.mobile-is-offline #productsContainer,
+  .mobile-app-mode.mobile-is-offline #paginationContainer { display: none; }
+}
