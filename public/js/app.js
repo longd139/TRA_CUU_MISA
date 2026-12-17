@@ -1303,6 +1303,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Smooth simulated interpolator for instant feedback
         let simulatedPercent = 15;
         let elapsedSec = 0;
+        const syncStartedAt = Date.now();
         const simTimer = setInterval(() => {
           elapsedSec++;
           if (simulatedPercent < 85) {
@@ -1327,13 +1328,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 700);
 
         try {
-          const res = await fetch('/api/sync/mshopkeeper', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token })
-          });
-          clearInterval(simTimer);
-          const data = await res.json();
+          let data;
+          let cursor = 0;
+          let catalogVersion;
+          do {
+            const res = await fetch('/api/sync/mshopkeeper', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token, cursor, catalogVersion, syncVersion: 2 })
+            });
+            clearInterval(simTimer);
+            data = await res.json();
+            elapsedSec = Math.round((Date.now() - syncStartedAt) / 1000);
+            if (!res.ok || !data.success) throw new Error(data.message || 'Không thể đồng bộ MISA.');
+            if (data.hasMore) {
+              if (!Number.isSafeInteger(data.nextCursor) || data.nextCursor <= cursor) throw new Error('Đồng bộ không tiến triển. Vui lòng thử lại.');
+              cursor = data.nextCursor;
+              catalogVersion = data.catalogVersion;
+              updateSyncProgressUI({ title: 'Đang tải sản phẩm, màu và size từ MISA...',
+                percent: Math.round(data.processed / data.totalMasters * 95),
+                detail: data.message, elapsed: elapsedSec, step: 3 });
+            }
+          } while (data.hasMore);
           if (data.success) {
             updateSyncProgressUI({
               title: '✓ Hoàn tất đồng bộ kho!',

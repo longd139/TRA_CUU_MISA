@@ -1,3 +1,4 @@
+const { fetchMisaData, fetchMisaPages } = require('./shared/misa-pagination.cjs');
 const { mergeProduct } = require('./shared/inventory-merge.cjs');
 const { isPublicDataPath } = require('./shared/public-data-guard.cjs');
 const { buildColorCardId, cleanColorSku } = require('./shared/product-identity.cjs');
@@ -1691,27 +1692,9 @@ async function performSyncFromMShopKeeper(token, branchId) {
     mshopSyncProgress.detail = 'Đang tải danh sách sản phẩm gốc và mã hình ảnh...';
     const invUrl = `https://cobedenim.mshopkeeper.vn/backendg2/api/InventoryItem?_dc=${Date.now()}&inventoryItemCategoryID=00000000-0000-0000-0000-000000000000&branchID=${targetBranchId}&isOutStock=0&page=1&start=0&limit=1000`;
     
-    let masterItems = [];
-    try {
-      const invRes = await fetch(invUrl, { method: 'GET', headers: reqHeaders });
-      if (invRes.status === 401) {
-        mshopSyncProgress.running = false;
-        mshopSyncProgress.error = 'Token đã hết hạn';
-        mshopSyncProgress.detail = 'Phiên đăng nhập đã hết hạn. Vui lòng mở tab cobedenim.mshopkeeper.vn để làm mới token.';
-        return {
-          success: false,
-          expired: true,
-          message: 'Token đã hết hạn hoặc không có quyền truy cập MShopKeeper. Hãy mở tab cobedenim.mshopkeeper.vn trên Chrome để làm mới.'
-        };
-      }
-      if (invRes.ok) {
-        const invData = await invRes.json();
-        masterItems = invData.Data || [];
-        console.log(`[SYNC] -> Đã lấy được ${masterItems.length} mẫu gốc từ InventoryItem.`);
-      }
-    } catch (e) {
-      console.warn(`[SYNC] Không thể tải danh mục InventoryItem: ${e.message}`);
-    }
+    const masterItems = await fetchMisaPages(invUrl, { headers: reqHeaders });
+    if (!masterItems.length) throw new Error('MISA trả danh mục trống. Giữ nguyên dữ liệu kho hiện tại.');
+    console.log(`[SYNC] -> Đã lấy đủ ${masterItems.length} mẫu gốc từ InventoryItem.`);
 
     mshopSyncProgress.totalItems = masterItems.length;
     mshopSyncProgress.percent = 30;
@@ -1735,32 +1718,7 @@ async function performSyncFromMShopKeeper(token, branchId) {
     const stockUrl = `https://cobedenim.mshopkeeper.vn/backendg2/api/instocks?_dc=${Date.now()}&fromDate=${today}T00:00:00&toDate=${today}T23:59:59&branchID=${targetBranchId}&stockID=00000000-0000-0000-0000-000000000000&inventoryItemCategoryID=00000000-0000-0000-0000-000000000000&inventoryItem=&showOrderedQuantity=false&UnitID=00000000-0000-0000-0000-000000000000&instockType=0&instockStatusID=0&trancationStatusID=0&quantityStatusID=0&BrandID=00000000-0000-0000-0000-000000000000&page=1&start=0&limit=1000`;
 
     console.log(`[SYNC] Gửi yêu cầu lấy số lượng tồn kho MShopKeeper (${targetBranchId})...`);
-    const stockResponse = await fetch(stockUrl, {
-      method: 'GET',
-      headers: reqHeaders
-    });
-
-    if (stockResponse.status === 401) {
-      mshopSyncProgress.running = false;
-      mshopSyncProgress.error = 'Token đã hết hạn';
-      return {
-        success: false,
-        expired: true,
-        message: 'Token đã hết hạn hoặc không có quyền truy cập MShopKeeper. Hãy mở tab cobedenim.mshopkeeper.vn trên Chrome để làm mới.'
-      };
-    }
-
-    if (!stockResponse.ok) {
-      mshopSyncProgress.running = false;
-      mshopSyncProgress.error = `HTTP ${stockResponse.status}`;
-      return {
-        success: false,
-        message: `MShopKeeper trả về lỗi HTTP ${stockResponse.status}: ${stockResponse.statusText}`
-      };
-    }
-
-    const data = await stockResponse.json();
-    const rawItems = data.Data || [];
+    const rawItems = await fetchMisaPages(stockUrl, { headers: reqHeaders });
 
     if (!Array.isArray(rawItems) || rawItems.length === 0) {
       mshopSyncProgress.running = false;
@@ -1780,47 +1738,15 @@ async function performSyncFromMShopKeeper(token, branchId) {
     console.log(`[SYNC] Lấy chi tiết phân loại màu, ảnh và giá từng màu (ByParentID)...`);
     const childrenCache = new Map();
 
-    // TỐI ƯU 1: Đọc từ cache variants cục bộ để tránh nã hàng trăm request vào MShopKeeper
-    if (fs.existsSync(VARIANTS_CACHE_FILE)) {
-      try {
-        const cachedData = JSON.parse(fs.readFileSync(VARIANTS_CACHE_FILE, 'utf-8'));
-        for (const [k, v] of Object.entries(cachedData)) {
-          childrenCache.set(k, v);
-        }
-        console.log(`[SYNC] -> Đã tận dụng ${childrenCache.size} mẫu từ cache biến thể màu/ảnh sẵn có.`);
-      } catch (e) {}
-    }
-
-    // Đọc dữ liệu sản phẩm hiện tại để bảo toàn metadata ảnh & phát hiện mẫu thiếu PictureID
+    // Keep existing image metadata by exact SKU; size/color data is always fresh.
     const existingProducts = getProducts();
-    const existingBySku = new Map();
-    const parentSkusNeedingImageRefresh = new Set();
+    const existingBySku = new Map(existingProducts.filter(p => p.sku)
+      .map(p => [String(p.sku).toUpperCase().trim(), p]));
 
-    for (const ep of existingProducts) {
-      if (ep.sku) existingBySku.set(String(ep.sku).toUpperCase().trim(), ep);
-      const needsPicRefresh =
-        !isValidPictureId(ep.pictureId) ||
-        isPlaceholderUrl(ep.imageUrl) ||
-        ep.imageStatus === 'missing' ||
-        ep.imageStatus === 'placeholder' ||
-        ep.imageStatus === 'error';
-      if (needsPicRefresh) {
-        const pSku = String(ep.parentSku || ep.sku || '').toUpperCase().trim();
-        if (pSku) parentSkusNeedingImageRefresh.add(pSku);
-      }
-    }
-
-    // Gọi ByParentID cho mẫu mới HOẶC mẫu đang thiếu PictureID / có ảnh lỗi trong cache cũ
-    const itemsNeedFetch = masterItems.filter(m => {
-      if (!childrenCache.has(m.InventoryItemID)) return true;
-      const mSku = String(m.SKUCode || '').toUpperCase().trim();
-      if (mSku && parentSkusNeedingImageRefresh.has(mSku)) return true;
-      const cachedChildren = childrenCache.get(m.InventoryItemID);
-      if (Array.isArray(cachedChildren) && cachedChildren.some(c => !isValidPictureId(c.PictureID))) {
-        return true;
-      }
-      return false;
-    });
+    // Always refresh the catalog: valid cached images do not imply that the
+    // size/color list is current. New MISA variants must appear on the next sync.
+    const itemsNeedFetch = masterItems;
+    const catalogFailures = [];
     console.log(`[SYNC] -> Số mẫu cần truy vấn/làm mới MShopKeeper: ${itemsNeedFetch.length}/${masterItems.length}.`);
 
     const BATCH_SIZE_VARIANTS = 8; // Giảm từ 25 xuống 8 để bảo vệ kết nối MISA
@@ -1829,12 +1755,9 @@ async function performSyncFromMShopKeeper(token, branchId) {
       await Promise.all(batch.map(async (m) => {
         try {
           const u = `https://cobedenim.mshopkeeper.vn/backendg2/api/InventoryItem/ByParentID?parentId=${m.InventoryItemID}&page=1&start=0&limit=100`;
-          const r = await fetch(u, { headers: reqHeaders, signal: AbortSignal.timeout(8000) });
-          const d = await r.json();
-          if (d.Data && d.Data.length > 0) {
-            childrenCache.set(m.InventoryItemID, d.Data);
-          }
-        } catch (e) {}
+          const d = await fetchMisaData(u, { headers: reqHeaders });
+          childrenCache.set(m.InventoryItemID, d.Data);
+        } catch (e) { catalogFailures.push({ sku: m.SKUCode, error: e }); }
       }));
 
       const processed = Math.min(i + batch.length, itemsNeedFetch.length);
@@ -1848,7 +1771,13 @@ async function performSyncFromMShopKeeper(token, branchId) {
       }
     }
 
-    // Lưu lại cache biến thể để các lần sau hoàn toàn 0 tốn request
+    if (catalogFailures.length) {
+      const error = catalogFailures[0].error;
+      error.message = `Không tải được size/màu của ${catalogFailures.length} mẫu (ví dụ ${catalogFailures[0].sku}). ${error.message}`;
+      throw error;
+    }
+
+    // Lưu snapshot biến thể mới cho các tác vụ ảnh và kiểm tra riêng lẻ
     try {
       const cacheObj = Object.fromEntries(childrenCache);
       fs.writeFileSync(VARIANTS_CACHE_FILE, JSON.stringify(cacheObj, null, 2), 'utf-8');
@@ -1864,20 +1793,20 @@ async function performSyncFromMShopKeeper(token, branchId) {
 
     console.log(`[SYNC] Lấy số lượng tồn kho chính xác từng size/màu (instocks/detail)...`);
     const stockDetailMap = new Map();
+    const stockFailures = [];
     const BATCH_SIZE_STOCKS = 8; // Giảm từ 25 xuống 8 để không gây nghẽn kết nối MISA
     for (let i = 0; i < masterItems.length; i += BATCH_SIZE_STOCKS) {
       const batch = masterItems.slice(i, i + BATCH_SIZE_STOCKS);
       await Promise.all(batch.map(async (m) => {
         try {
           const u = `https://cobedenim.mshopkeeper.vn/backendg2/api/instocks/detail?_dc=${Date.now()}&fromDate=${today}T00:00:00&toDate=${today}T23:59:59&branchID=${targetBranchId}&stockID=00000000-0000-0000-0000-000000000000&inventoryItemID=${m.InventoryItemID}&showOrderedQuantity=false&UnitID=00000000-0000-0000-0000-000000000000&lotID=&expiryDate=&isShowAllDetail=true`;
-          const r = await fetch(u, { headers: reqHeaders, signal: AbortSignal.timeout(8000) });
-          const d = await r.json();
+          const d = await fetchMisaData(u, { headers: reqHeaders });
           (d.Data || []).forEach(it => {
             if (it.SKUCode) {
               stockDetailMap.set(it.SKUCode.toUpperCase().trim(), Number(it.InstockQuantity) || 0);
             }
           });
-        } catch (e) {}
+        } catch (e) { stockFailures.push({ sku: m.SKUCode, error: e }); }
       }));
 
       const processed = Math.min(i + batch.length, masterItems.length);
@@ -1888,6 +1817,11 @@ async function performSyncFromMShopKeeper(token, branchId) {
       if (i + BATCH_SIZE_STOCKS < masterItems.length) {
         await sleep(300);
       }
+    }
+    if (stockFailures.length) {
+      const error = stockFailures[0].error;
+      error.message = `Không tải được tồn kho của ${stockFailures.length} mẫu (ví dụ ${stockFailures[0].sku}). ${error.message}`;
+      throw error;
     }
     console.log(`[SYNC] -> Đã lấy tồn kho thực tế của ${stockDetailMap.size} biến thể size/màu.`);
 
@@ -2132,6 +2066,7 @@ async function performSyncFromMShopKeeper(token, branchId) {
     mshopSyncProgress.detail = `Lỗi kết nối MShopKeeper: ${err.message}`;
     return {
       success: false,
+      expired: err.status === 401,
       message: `Lỗi kết nối MShopKeeper: ${err.message}`
     };
   }
