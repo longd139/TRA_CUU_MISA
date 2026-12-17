@@ -1,0 +1,66 @@
+/* Sync controls share the site's light/dark palette; no hardcoded dark panels. */
+#syncModal { --sync-blue: #7dd3fc; --sync-green: #6ee7b7; --sync-rose: #fda4af; --sync-amber: #fcd34d; }
+[data-theme="light"] #syncModal { --sync-blue: #1d4ed8; --sync-green: #047857; --sync-rose: #be123c; --sync-amber: #92400e; }
+#syncModal .sync-metric-card,
+#syncModal .session-checker-card,
+#syncModal .tabs-nav,
+#syncModal .bookmarklet-pro-card,
+#syncModal .bookmarklet-steps-timeline,
+#syncModal .extension-pro-card,
+#syncModal .excel-drop-zone { background: var(--bg-inset); border-color: var(--border-strong); }
+#syncModal .metric-value,
+#syncModal .session-title-label,
+#syncModal .drop-prompt,
+#syncModal .drop-prompt strong { color: var(--text-primary); }
+#syncModal .metric-label,
+#syncModal .session-desc-text,
+#syncModal .pane-text,
+#syncModal .nav-tab,
+#syncModal .bookmarklet-sub,
+#syncModal .step-txt,
+#syncModal .extension-version,
+#syncModal .extension-body-text,
+#syncModal .drop-hint { color: var(--text-secondary); }
+#syncModal .metric-value.highlight,
+#syncModal .metric-icon-wrap.clock,
+#syncModal .session-status-badge.loading,
+#syncModal .drop-icon { color: var(--sync-blue); }
+#syncModal .metric-icon-wrap.box,
+#syncModal .session-status-badge.valid,
+#syncModal .admin-unlocked-badge,
+#syncModal .extension-badge { color: var(--sync-green); }
+#syncModal .session-status-badge.idle { color: var(--text-secondary); background: var(--bg-surface-elevated); border-color: var(--border-strong); }
+#syncModal .session-status-badge.expired { color: var(--sync-rose); background: var(--stock-rose-bg); border-color: var(--stock-rose-border); }
+#syncModal .session-checker-card.expired { background: var(--stock-rose-bg); border-color: var(--stock-rose-border); }
+#syncModal .session-checker-card.valid { background: var(--stock-green-bg); border-color: var(--stock-green-border); }
+#syncModal .btn-check-session,
+#syncModal .btn-quick-paste { background: var(--accent-subtle); color: var(--sync-blue); border-color: var(--accent-border); }
+#syncModal .btn-check-session:hover:not(:disabled),
+#syncModal .btn-quick-paste:hover { background: var(--accent-primary-hover); border-color: var(--accent-primary-hover); color: #fff; }
+#syncModal .nav-tab { min-width: 0; min-height: 40px; white-space: normal; line-height: 1.45; }
+#syncModal .nav-tab:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+#syncModal .nav-tab.active { background: var(--accent-subtle); color: var(--sync-blue); border-color: var(--accent-border); box-shadow: var(--shadow-sm); }
+#syncModal .bookmarklet-badge,
+#syncModal .bookmarklet-drag-capsule,
+#syncModal .bookmarklet-drag-capsule .star-icon,
+#syncModal .step-num { color: var(--sync-amber); }
+#syncModal .bookmarklet-drag-capsule { background: var(--stitching-subtle); border-color: var(--stitching-gold); box-shadow: var(--shadow-sm); }
+#syncModal .bookmarklet-drag-capsule:hover { background: var(--bg-surface-hover); color: var(--sync-amber); }
+#syncModal .step-num { background: var(--stitching-subtle); border-color: var(--stitching-gold); }
+#syncModal .step-divider,
+#syncModal .step-arrow { color: var(--text-tertiary); }
+#syncModal .notice-callout { background: var(--stitching-subtle); border-color: var(--stitching-gold); color: var(--sync-amber); }
+#syncModal .notice-callout strong { color: inherit; }
+#syncModal .feedback-banner.success { color: var(--sync-green); background: var(--stock-green-bg); border-color: var(--stock-green-border); }
+#syncModal .feedback-banner.error { color: var(--sync-rose); background: var(--stock-rose-bg); border-color: var(--stock-rose-border); }
+#syncModal .progress-steps-row { border-color: var(--border-strong); }
+#syncModal .step-chip { background: var(--bg-surface-elevated); color: var(--text-secondary); border-color: var(--border-strong); }
+#syncModal .step-chip.active { color: var(--sync-blue); background: var(--accent-subtle); border-color: var(--accent-border); }
+#syncModal .step-chip.done { color: var(--sync-green); background: var(--stock-green-bg); border-color: var(--stock-green-border); }
+#syncModal #statImgAlreadyReady { color: var(--sync-blue) !important; }
+#syncModal #statImgFilled { color: var(--sync-green) !important; }
+#syncModal #statImgSkipped { color: var(--text-secondary) !important; }
+@media (max-width: 480px) {
+  #syncModal .tabs-nav { flex-wrap: wrap; }
+  #syncModal .nav-tab { flex: 1 1 40%; }
+}
