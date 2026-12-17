@@ -1,8 +1,8 @@
 /* Only public, versioned UI assets are cached. Never cache inventory or sessions. */
 const CACHE_PREFIX = 'cobe-public-ui-';
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const PUBLIC_ASSETS = [
-  '/offline.html', '/css/style.css?v=2.4.2', '/css/mobile-app.css?v=4',
+  '/offline.html', '/css/style.css?v=2.4.6', '/css/mobile-app.css?v=4',
   '/js/product-images.js?v=1', '/js/product-stock.js?v=1', '/js/app.js?v=2.9.6', '/js/mobile-app.js?v=2',
   '/css/product-preview.css?v=1',
   '/images/placeholder.svg',
